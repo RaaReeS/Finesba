@@ -17,6 +17,7 @@ def test_ready_without_database_reports_disabled(client: TestClient) -> None:
     assert body["status"] == "ok"
     assert body["environment"] == "test"
     assert body["checks"]["PostgreSQL"]["status"] == "disabled"
+    assert body["checks"]["Almacenamiento"]["status"] == "disabled"
 
 
 def test_ready_with_unreachable_database_is_degraded() -> None:

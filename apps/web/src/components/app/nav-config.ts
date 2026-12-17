@@ -30,7 +30,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Facturas",
     items: [
       { title: "Facturas", href: "/facturas", icon: FileText, available: false },
-      { title: "Subir facturas", href: "/facturas/subir", icon: Upload, available: false },
+      { title: "Subir facturas", href: "/facturas/subir", icon: Upload, available: true },
       { title: "Proveedores", href: "/proveedores", icon: Building2, available: false },
       { title: "Categorías", href: "/categorias", icon: Tags, available: false },
       { title: "Exportar", href: "/exportar", icon: Download, available: false },

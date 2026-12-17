@@ -124,7 +124,7 @@ export const AUDIENCES: { icon: LucideIcon; title: string; points: string[] }[] 
 export const FAQ = [
   {
     q: "¿Qué documentos puedo subir?",
-    a: "Facturas en PDF, JPG o PNG de hasta 15 MB. Los PDF con texto seleccionable se leen directamente; los escaneos y las fotos se procesan con OCR.",
+    a: "Facturas en PDF, JPG o PNG de hasta 15 MB (los PDF, de hasta 50 páginas). La lectura automática, aún en desarrollo, extraerá el texto directamente de los PDF digitales y aplicará OCR a escaneos y fotos.",
   },
   {
     q: "¿Tengo que contratar un servicio de inteligencia artificial?",

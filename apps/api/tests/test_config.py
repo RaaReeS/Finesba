@@ -35,6 +35,7 @@ def test_production_rejects_wildcard_cors() -> None:
             environment="production",
             database_url="postgresql://u:p@db/x",
             supabase_url="https://x.supabase.co",
+            supabase_secret_key="sb_secret_x",
             cors_origins="*",
         )
 
@@ -48,3 +49,29 @@ def test_jwt_issuer_derived_from_supabase_url() -> None:
     settings = make_settings(supabase_url="http://127.0.0.1:55321")
     assert settings.jwt_issuer == "http://127.0.0.1:55321/auth/v1"
     assert settings.jwks_url == "http://127.0.0.1:55321/auth/v1/.well-known/jwks.json"
+
+
+def test_production_requires_storage_secret() -> None:
+    with pytest.raises(ValidationError, match="SUPABASE_SECRET_KEY"):
+        make_settings(
+            environment="production",
+            database_url="postgresql://u:p@db/x",
+            supabase_url="https://x.supabase.co",
+        )
+
+
+def test_storage_disabled_without_secret_and_public_url_override() -> None:
+    settings = make_settings(supabase_url="http://host.docker.internal:55321")
+    assert settings.storage_url is None
+    settings = make_settings(
+        supabase_url="http://host.docker.internal:55321",
+        supabase_public_url="http://127.0.0.1:55321",
+        supabase_secret_key="sb_secret_x",
+    )
+    assert settings.storage_url == "http://host.docker.internal:55321/storage/v1"
+    assert settings.storage_public_url == "http://127.0.0.1:55321/storage/v1"
+    assert "sb_secret_x" not in repr(settings)
+
+
+def test_empty_secret_key_means_not_configured() -> None:
+    assert make_settings(supabase_secret_key="").supabase_secret_key is None

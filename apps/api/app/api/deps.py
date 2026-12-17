@@ -7,9 +7,11 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.security import AuthNotConfiguredError, AuthUser, InvalidTokenError, TokenVerifier
 from app.db.session import Database
+from app.storage.client import StorageClient, StorageUnavailableError
 
 _bearer = HTTPBearer(auto_error=False, description="Token de acceso de Supabase Auth")
 
@@ -51,3 +53,26 @@ async def get_user_session(
 
 
 UserSession = Annotated[AsyncSession, Depends(get_user_session)]
+
+
+def get_settings_dep(request: Request) -> Settings:
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings_dep)]
+
+
+def get_storage(request: Request) -> StorageClient:
+    storage: StorageClient | None = request.app.state.storage
+    if storage is None:
+        raise StorageUnavailableError("La subida de documentos no está configurada en el servidor.")
+    return storage
+
+
+Storage = Annotated[StorageClient, Depends(get_storage)]
+
+
+def get_storage_optional(request: Request) -> StorageClient | None:
+    storage: StorageClient | None = request.app.state.storage
+    return storage

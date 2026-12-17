@@ -4,10 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
-from app.api.deps import CurrentUser, UserSession, get_db
+from app.api.deps import CurrentUser, UserSession, get_db, get_storage_optional
 from app.db.session import Database
 from app.schemas.me import AccountDeletion, MeOut, ProfileUpdate, SettingsUpdate
 from app.services import accounts
+from app.storage.client import StorageClient
 
 router = APIRouter(prefix="/v1/me", tags=["cuenta"])
 
@@ -37,5 +38,6 @@ async def delete_me(
     _: AccountDeletion,
     user: CurrentUser,
     db: Annotated[Database, Depends(get_db)],
+    storage: Annotated[StorageClient | None, Depends(get_storage_optional)],
 ) -> None:
-    await accounts.delete_account(db, user)
+    await accounts.delete_account(db, storage, user)

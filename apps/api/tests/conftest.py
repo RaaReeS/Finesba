@@ -14,6 +14,7 @@ def make_settings(**overrides: object) -> Settings:
         "environment": "test",
         "database_url": None,
         "supabase_url": None,
+        "supabase_secret_key": None,
         "_env_file": None,
     }
     base.update(overrides)

@@ -22,6 +22,8 @@ export default defineConfig({
     command: `pnpm start --port ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
+    // Las redirecciones del servidor deben volver al puerto que se está probando.
+    env: { SITE_URL: process.env.SITE_URL ?? `http://localhost:${PORT}` },
     timeout: 120_000,
   },
 });

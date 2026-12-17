@@ -24,7 +24,7 @@ test-results/
 blob-report/
 
 # Datos locales
-storage/
+/storage/
 *.log
 
 # Sistema / editores

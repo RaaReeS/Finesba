@@ -15,6 +15,10 @@ services:
       SUPABASE_URL: http://host.docker.internal:55321
       # Los tokens los emite Supabase con su URL pública, no con la interna.
       SUPABASE_JWT_ISSUER: http://127.0.0.1:55321/auth/v1
+      # Storage: la API sube y firma archivos con la clave secreta (solo en el servidor).
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?Define SUPABASE_SECRET_KEY en .env}
+      # Las URLs firmadas las abre el navegador del usuario, no el contenedor.
+      SUPABASE_PUBLIC_URL: http://127.0.0.1:55321
     ports:
       - "8000:8000"
     extra_hosts:

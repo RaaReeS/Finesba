@@ -22,7 +22,8 @@ export async function registerAndConfirm(page: Page, user: Credentials = newCred
   await page.getByLabel("Contraseña").fill(user.password);
   await page.getByLabel(/He leído la/).check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page.getByText("Revisa tu correo")).toBeVisible();
+  // El alta (hash de la contraseña + envío del correo) tarda más con varios tests en paralelo.
+  await expect(page.getByText("Revisa tu correo")).toBeVisible({ timeout: 15_000 });
 
   const link = await waitForEmailLink(user.email, "Confirma tu correo");
   await page.goto(link);

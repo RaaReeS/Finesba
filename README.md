@@ -4,7 +4,7 @@
 
 Finesba es una aplicación web SaaS que extrae, valida y analiza facturas mediante OCR e inteligencia artificial. Está pensada para autónomos, pequeñas empresas y departamentos administrativos en España: interfaz en español, importes en euros y validaciones fiscales españolas (NIF/CIF, IVA, IRPF).
 
-> **Estado:** en desarrollo. Fases 1 a 3 de 13 terminadas (entorno, base de datos, autenticación e interfaz principal). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
+> **Estado:** en desarrollo. Fases 1 a 4 de 13 terminadas (entorno, base de datos, autenticación, interfaz principal y subida de documentos). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
 
 ## Problema que resuelve
 
@@ -99,7 +99,7 @@ npx supabase db lint            # linter de funciones y políticas
 docker compose up --build       # API en :8000 y web en :3000
 ```
 
-La base de datos la sigue proporcionando `npx supabase start`; los contenedores se conectan a ella mediante `host.docker.internal`. Requiere `SUPABASE_PUBLISHABLE_KEY` en el `.env` de la raíz.
+La base de datos la sigue proporcionando `npx supabase start`; los contenedores se conectan a ella mediante `host.docker.internal`. Requiere `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY` en el `.env` de la raíz.
 
 ## Variables de entorno
 
@@ -107,14 +107,15 @@ Ver [.env.example](.env.example). Ninguna variable lleva el prefijo `NEXT_PUBLIC
 
 | Variable | Dónde | Descripción |
 |---|---|---|
-| `ENVIRONMENT` | API | `development`, `test` o `production` (en producción exige `DATABASE_URL`, `SUPABASE_URL` y prohíbe CORS `*`) |
+| `ENVIRONMENT` | API | `development`, `test` o `production` (en producción exige `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` y prohíbe CORS `*`) |
 | `LOG_LEVEL` | API | Nivel de log (JSON estructurado) |
 | `CORS_ORIGINS` | API | Orígenes permitidos, separados por comas |
 | `DATABASE_URL` | API | Conexión a PostgreSQL |
 | `SUPABASE_URL` | API y Web | URL de Supabase. La API descarga de ahí las claves públicas para verificar los JWT |
 | `SUPABASE_JWT_ISSUER` | API (opcional) | Emisor esperado si la API accede a Supabase por otra URL (Docker) |
 | `SUPABASE_PUBLISHABLE_KEY` | Web (y tests) | Clave publicable de Supabase |
-| `SUPABASE_SECRET_KEY` | Solo tests | Crea y borra usuarios de prueba. Nunca la usa la aplicación |
+| `SUPABASE_SECRET_KEY` | API (y tests) | Solo en el servidor del API: sube, firma y borra documentos en Storage. Sin ella la subida queda desactivada. Los tests la usan para crear usuarios |
+| `SUPABASE_PUBLIC_URL` | API (opcional) | URL de Supabase vista por el navegador, para las URLs firmadas, si difiere de `SUPABASE_URL` (Docker) |
 | `API_INTERNAL_URL` | Web | URL del API vista por el servidor de Next.js |
 | `SITE_URL` | Web | URL pública del frontend (enlaces de los correos y redirecciones) |
 
@@ -128,11 +129,15 @@ Con la API en marcha y `ENVIRONMENT` distinto de `production`:
 | Método | Ruta | Auth | Descripción |
 |---|---|---|---|
 | GET | `/health/live` | No | El proceso está vivo |
-| GET | `/health/ready` | No | Estado de dependencias (PostgreSQL). 503 si alguna falla |
+| GET | `/health/ready` | No | Estado de dependencias (PostgreSQL y almacenamiento). 503 si alguna falla |
 | GET | `/v1/me` | Sí | Perfil, preferencias y organizaciones del usuario |
 | PATCH | `/v1/me/profile` | Sí | Actualiza el nombre |
 | PATCH | `/v1/me/settings` | Sí | Actualiza preferencias (tema, notificaciones) |
-| DELETE | `/v1/me` | Sí | Elimina la cuenta y sus datos. Cuerpo: `{"confirmation": "ELIMINAR"}` |
+| DELETE | `/v1/me` | Sí | Elimina la cuenta, sus datos y sus archivos. Cuerpo: `{"confirmation": "ELIMINAR"}` |
+| POST | `/v1/documents` | Sí | Sube un documento. Cuerpo: el archivo en binario; nombre en `X-Filename` (codificado como URL). 201 con `duplicate_of` si ya existía uno idéntico |
+| GET | `/v1/documents?limit&offset` | Sí | Historial de documentos de la organización activa, con su estado |
+| GET | `/v1/documents/{id}/url?download` | Sí | URL firmada temporal (120 s) para ver o descargar el archivo |
+| DELETE | `/v1/documents/{id}` | Sí | Elimina el documento, su factura pendiente y el archivo. 409 si la factura ya está confirmada |
 
 Autenticación: cabecera `Authorization: Bearer <access_token de Supabase>`. Todos los errores siguen el formato `{"error": {"code", "message", "request_id", "details?"}}` y toda respuesta incluye `X-Request-ID` y cabeceras de seguridad.
 
@@ -159,13 +164,14 @@ cd apps/web
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm build
 pnpm exec playwright install chromium   # solo la primera vez
 pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee los correos en Mailpit)
+E2E_PORT=3123 pnpm test:e2e     # en otro puerto (si ya tienes `pnpm dev` en el 3000: Playwright lo reutilizaría)
 ```
 
 | Suite | Tests | Qué cubre |
 |---|---|---|
-| API unitarios | 34 | Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`) |
-| API integración | 19 | Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta, coherencia ORM-esquema |
-| E2E (Playwright) | 22 | Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña, eliminación de cuenta, landing (anclas, FAQ, menú móvil), enlace de salto, 404, menú lateral (Ctrl+B, persistencia, móvil, secciones deshabilitadas) |
+| API unitarios | 66 | Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`), validación de archivos (firma real, extensión, PDF dañado o cifrado, páginas, imágenes truncadas o gigantes, nombres), cliente de Storage |
+| API integración | 32 | Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta (incluidos sus archivos), coherencia ORM-esquema, subida, duplicados, límites, URLs firmadas, acceso entre organizaciones (API y Storage directo), borrado de documentos |
+| E2E (Playwright) | 29 | Subida múltiple con progreso, rechazo en navegador y servidor, aviso de duplicados, apertura y descarga con URL firmada, borrado con confirmación, acceso desde otra cuenta, CSRF, Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña, eliminación de cuenta, landing (anclas, FAQ, menú móvil), enlace de salto, 404, menú lateral (Ctrl+B, persistencia, móvil, secciones deshabilitadas) |
 
 ## Estado del proyecto
 
@@ -174,14 +180,17 @@ pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee
 | 1 · Arquitectura, repositorio y entorno | Terminada |
 | 2 · Base de datos y autenticación | Terminada |
 | 3 · Interfaz principal y navegación | Terminada |
-| 4 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
+| 4 · Subida y almacenamiento de documentos | Terminada |
+| 5 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
 
-**Funciona hoy:** landing pública, página de estado del servicio, shell de la aplicación con menú lateral plegable, registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md) y [docs/fase-03-interfaz.md](docs/fase-03-interfaz.md).
+**Funciona hoy:** subida múltiple de facturas (PDF, JPG, PNG) con progreso, validación del contenido real en el servidor, almacenamiento privado, apertura y descarga con URLs firmadas, historial y borrado; landing pública, página de estado del servicio, shell de la aplicación con menú lateral plegable, registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md) [docs/fase-03-interfaz.md](docs/fase-03-interfaz.md) y [docs/fase-04-documentos.md](docs/fase-04-documentos.md).
 
 ## Limitaciones actuales
 
-- Todavía no se pueden subir ni procesar facturas (Fases 4-5); el panel muestra un estado vacío.
-- La eliminación de cuenta aún no borra archivos de Storage porque todavía no se suben archivos; se añadirá en la Fase 4 (la función SQL ya devuelve las organizaciones eliminadas para ello).
+- Los documentos se guardan y quedan «En cola», pero todavía no se procesan: la extracción de datos llega en la Fase 5. El panel sigue mostrando un estado vacío.
+- Si Storage falla justo después de borrar una cuenta o un documento, el archivo queda sin referencia (inaccesible, porque ya nadie puede firmar una URL para él) y se registra en el log para borrarlo a mano. No hay todavía una tarea automática de limpieza.
+- Las URLs firmadas son válidas durante 120 s para cualquiera que tenga el enlace; la web las genera en el momento del clic y no las muestra en la página.
+- Aún no hay límite de subidas por usuario y minuto (Fase 12).
 - Los clientes de correo que «previsualizan» enlaces podrían consumir el enlace de un solo uso antes que el usuario; en ese caso hay que solicitar uno nuevo.
 - PyMuPDF tiene licencia AGPL-3.0: ver [riesgos](docs/ANALISIS.md#8-riesgos-y-limitaciones) antes de comercializar.
 

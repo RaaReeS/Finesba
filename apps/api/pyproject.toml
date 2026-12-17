@@ -12,6 +12,9 @@ dependencies = [
     "asyncpg>=0.30",
     "pyjwt[crypto]>=2.10",
     "httpx2>=2.18",
+    # AGPL-3.0: ver "Riesgos" en docs/ANALISIS.md antes de comercializar.
+    "pymupdf>=1.26",
+    "pillow>=11.3",
 ]
 
 [project.optional-dependencies]

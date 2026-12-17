@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 2 (diciembre de 2026).
+> Última revisión: Fase 4 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 
@@ -154,11 +154,11 @@ sequenceDiagram
     participant K as Worker
     U->>W: Arrastra PDF/JPG/PNG
     W->>W: Valida extensión y tamaño
-    W->>A: POST /v1/documents (multipart)
+    W->>A: POST /v1/documents (binario en streaming, vía route handler de Next)
     A->>A: Valida tamaño, firma real del archivo (magic bytes), nº de páginas, SHA-256
     A->>S: Guarda en bucket privado org/<id>/<uuid>
     A->>Q: Crea trabajo "queued"
-    A-->>W: 202 Accepted + id
+    A-->>W: 201 Created + id (+ aviso si es un duplicado)
     K->>Q: Reserva trabajo (SKIP LOCKED)
     K->>S: Descarga documento
     alt PDF con texto seleccionable
@@ -190,16 +190,17 @@ Reglas de la extracción:
 | Web | tailwindcss 4, shadcn/ui (Radix), lucide-react | UI accesible | MIT · gratis |
 | Web | next-themes, zod | Modo oscuro, validación | MIT |
 | Web | @supabase/ssr, @supabase/supabase-js | Sesión | MIT · Fase 2 |
-| Web | recharts, sonner, react-dropzone, pdfjs (react-pdf) | Gráficas, avisos, subida, visor | MIT/Apache · Fases 3-8 |
+| Web | sonner, react-dropzone | Avisos, zona de subida | MIT · Fases 3-4 |
+| Web | recharts, pdfjs (react-pdf) | Gráficas, visor | MIT/Apache · Fases 6-8 |
 | Web | @playwright/test, prettier, eslint | Calidad | Apache/MIT |
 | API | fastapi, uvicorn, pydantic, pydantic-settings | API | MIT/BSD |
 | API | sqlalchemy 2 (async), asyncpg | Acceso a PostgreSQL | MIT/Apache |
 | API | pyjwt[crypto] | Verificación de JWT de Supabase (JWKS) | MIT · Fase 2 |
-| API | pymupdf | Texto y renderizado de PDF | **AGPL-3.0** · ver riesgos |
+| API | pymupdf | Validación y nº de páginas (Fase 4); texto y renderizado (Fase 5) | **AGPL-3.0** · ver riesgos |
 | API | pytesseract + Tesseract 5 | OCR | Apache-2.0 |
-| API | pillow, python-magic/filetype | Imágenes y firma de archivos | MIT-CMU/MIT |
+| API | pillow | Validación de imágenes (Fase 4) y preprocesado para OCR. La firma de archivos se comprueba con código propio (3 formatos), sin dependencia extra | MIT-CMU |
 | API | openpyxl, reportlab | Excel, PDF | MIT/BSD · Fase 9 |
-| API | httpx | Llamadas a Ollama/OpenAI/Gemini | BSD · Fase 10 |
+| API | httpx2 | JWKS, Supabase Storage (Fase 4), Ollama/OpenAI/Gemini (Fase 10) | BSD |
 | API | pytest, ruff, mypy | Calidad | MIT |
 | Infra | Supabase CLI, Docker | Entorno local | Apache/gratis |
 

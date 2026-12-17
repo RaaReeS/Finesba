@@ -11,6 +11,7 @@ from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
 from app.db.session import Database
+from app.storage.client import StorageClient, StorageUnavailableError
 
 router = APIRouter(prefix="/health", tags=["health"])
 logger = logging.getLogger(__name__)
@@ -51,6 +52,16 @@ async def _check_database(db: Database) -> Check:
     return Check(status="ok")
 
 
+async def _check_storage(storage: StorageClient | None) -> Check:
+    if storage is None:
+        return Check(status="disabled", detail="Storage no configurado")
+    try:
+        await storage.check_bucket()
+    except StorageUnavailableError:
+        return Check(status="error", detail="No se puede acceder al almacenamiento")
+    return Check(status="ok")
+
+
 @router.get(
     "/ready",
     response_model=Readiness,
@@ -58,7 +69,10 @@ async def _check_database(db: Database) -> Check:
 )
 async def ready(request: Request, response: Response) -> Readiness:
     settings = request.app.state.settings
-    checks = {"PostgreSQL": await _check_database(request.app.state.db)}
+    checks = {
+        "PostgreSQL": await _check_database(request.app.state.db),
+        "Almacenamiento": await _check_storage(request.app.state.storage),
+    }
     degraded = any(check.status == "error" for check in checks.values())
     if degraded:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

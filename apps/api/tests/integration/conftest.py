@@ -18,6 +18,7 @@ import pytest
 from dotenv import dotenv_values
 from fastapi.testclient import TestClient
 
+from app.core.config import Settings
 from app.core.security import AuthUser
 from app.db.session import Database
 from app.main import create_app
@@ -134,9 +135,17 @@ def make_user() -> Iterator[Callable[[str], SbUser]]:
 
 @pytest.fixture
 def api() -> Iterator[TestClient]:
-    settings = make_settings(database_url=DATABASE_URL, supabase_url=SUPABASE_URL)
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(integration_settings())) as client:
         yield client
+
+
+def integration_settings(**overrides: object) -> Settings:
+    return make_settings(
+        database_url=DATABASE_URL,
+        supabase_url=SUPABASE_URL,
+        supabase_secret_key=SECRET_KEY,
+        **overrides,
+    )
 
 
 @pytest.fixture

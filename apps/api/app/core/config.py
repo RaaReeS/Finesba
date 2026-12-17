@@ -55,11 +55,33 @@ class Settings(BaseSettings):
     supabase_jwt_audience: str = "authenticated"
     jwks_cache_seconds: int = Field(default=600, ge=30, le=86400)
 
+    # Supabase Storage. La clave secreta solo vive en el servidor de la API: con
+    # ella se suben, firman y borran archivos del bucket privado. Sin ella, la
+    # subida de documentos queda desactivada (503) y el resto funciona.
+    supabase_secret_key: SecretStr | None = None
+    # URL de Supabase tal como la ve el navegador, para las URLs firmadas. Solo
+    # hace falta si difiere de SUPABASE_URL (p. ej. la API corre en Docker).
+    supabase_public_url: HttpUrl | None = None
+    storage_bucket: str = "documents"
+    signed_url_seconds: int = Field(default=120, ge=10, le=3600)
+
+    # Límites de los documentos subidos (el bucket aplica también 15 MiB).
+    max_upload_bytes: int = Field(default=15 * 1024 * 1024, ge=1024, le=15 * 1024 * 1024)
+    max_pdf_pages: int = Field(default=50, ge=1, le=500)
+    max_image_pixels: int = Field(default=40_000_000, ge=1_000_000, le=200_000_000)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("supabase_secret_key", mode="after")
+    @classmethod
+    def _empty_secret_is_none(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None or not value.get_secret_value():
+            return None
         return value
 
     @field_validator("database_url", mode="after")
@@ -78,6 +100,8 @@ class Settings(BaseSettings):
                 raise ValueError("DATABASE_URL es obligatoria en producción")
             if self.supabase_url is None:
                 raise ValueError("SUPABASE_URL es obligatoria en producción")
+            if self.supabase_secret_key is None:
+                raise ValueError("SUPABASE_SECRET_KEY es obligatoria en producción")
             if any(origin == "*" for origin in self.cors_origins):
                 raise ValueError("CORS_ORIGINS no puede ser '*' en producción")
         return self
@@ -106,6 +130,21 @@ class Settings(BaseSettings):
         if self.supabase_url is None:
             return None
         return f"{str(self.supabase_url).rstrip('/')}/auth/v1"
+
+    @property
+    def storage_url(self) -> str | None:
+        """Endpoint de Storage para la API (None si falta URL o clave)."""
+        if self.supabase_url is None or self.supabase_secret_key is None:
+            return None
+        return f"{str(self.supabase_url).rstrip('/')}/storage/v1"
+
+    @property
+    def storage_public_url(self) -> str | None:
+        """Endpoint de Storage tal como lo alcanza el navegador."""
+        base = self.supabase_public_url or self.supabase_url
+        if base is None:
+            return None
+        return f"{str(base).rstrip('/')}/storage/v1"
 
     @property
     def is_production(self) -> bool:

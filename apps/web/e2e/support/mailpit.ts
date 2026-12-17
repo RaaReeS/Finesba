@@ -24,7 +24,10 @@ export async function waitForEmailLink(
       )) as MailpitMessage;
       const href = /href="([^"]*\/auth\/confirm[^"]*)"/.exec(detail.HTML)?.[1];
       if (!href) throw new Error("El correo no contiene un enlace de confirmación");
-      return href.replaceAll("&amp;", "&");
+      // Solo la ruta: el enlace lleva la URL del sitio configurada en Supabase y
+      // los tests pueden ejecutarse contra otro puerto (page.goto usa baseURL).
+      const url = new URL(href.replaceAll("&amp;", "&"));
+      return url.pathname + url.search;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

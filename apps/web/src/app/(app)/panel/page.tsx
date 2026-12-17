@@ -1,9 +1,11 @@
-import { FileText } from "lucide-react";
+import { FileText, Upload } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMe } from "@/lib/api/me";
 
@@ -15,11 +17,19 @@ export default function PanelPage() {
       <Suspense fallback={<Skeleton className="h-14 w-72" />}>
         <Greeting />
       </Suspense>
-      {/* Estado vacío honesto: la subida de facturas llega en la Fase 4. */}
+      {/* Estado vacío honesto: el panel con datos reales llega con el procesamiento. */}
       <EmptyState
         icon={FileText}
-        title="Todavía no hay facturas"
-        description="La subida y el procesamiento de facturas estarán disponibles próximamente. Cuando confirmes tus primeras facturas, aquí verás tus gastos, vencimientos e IVA soportado."
+        title="Todavía no hay facturas confirmadas"
+        description="Sube tus facturas para tenerlas guardadas. Cuando la lectura automática esté disponible y confirmes sus datos, aquí verás tus gastos, vencimientos e IVA soportado."
+        action={
+          <Button asChild>
+            <Link href="/facturas/subir">
+              <Upload aria-hidden="true" />
+              Subir facturas
+            </Link>
+          </Button>
+        }
       />
     </div>
   );

@@ -9,11 +9,13 @@ import uuid
 from datetime import datetime
 from typing import Any, ClassVar
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ORG_ROLES = ("owner", "admin", "member", "viewer")
+INVOICE_STATUSES = ("pending_processing", "processing", "failed", "needs_review", "validated")
+JOB_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 
 
 class Base(DeclarativeBase):
@@ -83,3 +85,50 @@ class AuditLog(Base):
     entity_id: Mapped[uuid.UUID | None]
     changes: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Document(TimestampMixin, Base):
+    __tablename__ = "documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    uploaded_by: Mapped[uuid.UUID | None]
+    storage_path: Mapped[str] = mapped_column(String(500), unique=True)
+    original_filename: Mapped[str] = mapped_column(String(255))
+    mime_type: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    sha256: Mapped[str] = mapped_column(Text)
+    page_count: Mapped[int | None] = mapped_column(Integer)
+
+
+class ProcessingJob(TimestampMixin, Base):
+    __tablename__ = "processing_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    document_id: Mapped[uuid.UUID]
+    status: Mapped[str] = mapped_column(
+        ENUM(*JOB_STATUSES, name="job_status", create_type=False), server_default="queued"
+    )
+    attempt: Mapped[int] = mapped_column(Integer, server_default="0")
+    error_code: Mapped[str | None] = mapped_column(Text)
+    error_message: Mapped[str | None] = mapped_column(Text)
+
+
+class Invoice(TimestampMixin, Base):
+    """Solo las columnas que usa la API hasta ahora; el resto llega con el pipeline."""
+
+    __tablename__ = "invoices"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE")
+    )
+    document_id: Mapped[uuid.UUID | None]
+    status: Mapped[str] = mapped_column(
+        ENUM(*INVOICE_STATUSES, name="invoice_status", create_type=False),
+        server_default="pending_processing",
+    )
+    created_by: Mapped[uuid.UUID | None]

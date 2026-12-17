@@ -25,6 +25,7 @@ from app.schemas.me import (
     SettingsUpdate,
 )
 from app.services import audit
+from app.storage.client import StorageClient, StorageUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -114,12 +115,17 @@ async def update_settings(session: AsyncSession, user: AuthUser, data: SettingsU
     return await get_me(session, user)
 
 
-async def delete_account(db: Database, user: AuthUser) -> list[uuid.UUID]:
+async def delete_account(
+    db: Database, storage: StorageClient | None, user: AuthUser
+) -> list[uuid.UUID]:
     """Elimina la cuenta y todos los datos de sus organizaciones no compartidas.
 
     Usa la conexión privilegiada porque borra en auth.users; toda la operación
     es una única transacción en PostgreSQL (o se borra todo o nada).
-    Devuelve las organizaciones eliminadas (sus archivos se borran de Storage).
+    Después borra de Storage los archivos de las organizaciones eliminadas.
+    Storage no participa en la transacción: si falla, la cuenta ya no existe y
+    los archivos quedan inaccesibles (nadie puede firmar URLs para ellos); se
+    registra el error para borrarlos manualmente.
     """
     async with db.admin_session() as session:
         try:
@@ -135,4 +141,21 @@ async def delete_account(db: Database, user: AuthUser) -> list[uuid.UUID]:
                 raise SoleOwnerError() from exc
             raise
     logger.info("Cuenta eliminada", extra={"organizations_deleted": len(deleted)})
+    await purge_organization_files(storage, deleted)
     return deleted
+
+
+async def purge_organization_files(
+    storage: StorageClient | None, organization_ids: list[uuid.UUID]
+) -> None:
+    if storage is None:
+        if organization_ids:
+            logger.warning("Storage no configurado: no se han borrado archivos de la cuenta")
+        return
+    for org_id in organization_ids:
+        try:
+            removed = await storage.remove_folder(str(org_id))
+        except StorageUnavailableError:
+            logger.error("Archivos pendientes de borrar", extra={"organization": str(org_id)})
+            continue
+        logger.info("Archivos eliminados", extra={"organization": str(org_id), "files": removed})

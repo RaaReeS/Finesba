@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { z } from "zod";
 
 import { apiFetch } from "@/lib/api/client";
@@ -33,10 +34,11 @@ export const meSchema = z.object({
 export type Me = z.infer<typeof meSchema>;
 export type Theme = z.infer<typeof themeSchema>;
 
-export async function getMe(): Promise<Me> {
+/** Memorizado por petición: layout y páginas comparten una sola llamada al API. */
+export const getMe = cache(async (): Promise<Me> => {
   const res = await apiFetch("/v1/me");
   return meSchema.parse(await res.json());
-}
+});
 
 export async function updateProfile(data: { full_name: string | null }): Promise<Me> {
   const res = await apiFetch("/v1/me/profile", { method: "PATCH", body: JSON.stringify(data) });

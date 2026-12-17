@@ -5,7 +5,7 @@ import { serverEnv } from "@/lib/env";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
 
 /** Rutas que exigen sesión iniciada. */
-const PROTECTED_PREFIXES = ["/panel", "/cuenta"];
+const PROTECTED_PREFIXES = ["/panel", "/cuenta", "/facturas"];
 /** Rutas solo para visitantes (si ya hay sesión, se redirige al panel). */
 const GUEST_ONLY = ["/iniciar-sesion", "/registro"];
 

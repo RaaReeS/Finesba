@@ -10,13 +10,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import health, me
+from app.api.routes import documents, health, me
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
+from app.storage.client import StorageClient
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -27,7 +28,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db.connect()
+        app.state.storage = build_storage(settings)
         yield
+        if app.state.storage is not None:
+            await app.state.storage.aclose()
         await db.disconnect()
 
     app = FastAPI(
@@ -42,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
+    app.state.storage = None  # se crea en el arranque (lifespan)
     app.state.token_verifier = build_token_verifier(settings)
 
     app.add_middleware(
@@ -58,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(me.router)
+    app.include_router(documents.router)
     return app
 
 
@@ -66,6 +72,18 @@ def build_token_verifier(settings: Settings) -> TokenVerifier | None:
         return None
     jwks = JwksCache(settings.jwks_url, ttl_seconds=settings.jwks_cache_seconds)
     return TokenVerifier(jwks, issuer=settings.jwt_issuer, audience=settings.supabase_jwt_audience)
+
+
+def build_storage(settings: Settings) -> StorageClient | None:
+    key = settings.supabase_secret_key
+    if settings.storage_url is None or settings.storage_public_url is None or key is None:
+        return None
+    return StorageClient(
+        base_url=settings.storage_url,
+        public_url=settings.storage_public_url,
+        secret_key=key.get_secret_value(),
+        bucket=settings.storage_bucket,
+    )
 
 
 app = create_app()
