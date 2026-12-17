@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Fase 1 · humo", () => {
-  test("la página carga en español con el mensaje principal", async ({ page }) => {
+test.describe("Humo", () => {
+  test("la landing carga en español con el mensaje principal", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("html")).toHaveAttribute("lang", "es");
     await expect(
@@ -12,10 +12,10 @@ test.describe("Fase 1 · humo", () => {
     ).toBeVisible();
   });
 
-  test("muestra el estado real de la API", async ({ page }) => {
-    await page.goto("/");
+  test("la página de estado muestra el estado real de la API", async ({ page }) => {
+    await page.goto("/estado");
     const status = page.getByRole("status");
-    await expect(status).toContainText("API (FastAPI)");
+    await expect(status).toContainText("API");
     await expect(status).toContainText("Operativo");
   });
 

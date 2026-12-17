@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-
-import { Logo } from "@/components/brand/logo";
 
 export const metadata: Metadata = { title: "Privacidad" };
 
@@ -14,10 +11,7 @@ export const metadata: Metadata = { title: "Privacidad" };
 export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-2xl px-6 py-12">
-      <Link href="/" aria-label="Finesba, ir al inicio">
-        <Logo />
-      </Link>
-      <article className="mt-10 grid gap-6 text-sm leading-relaxed text-muted-foreground [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-foreground">
+      <article className="grid gap-6 text-sm leading-relaxed text-muted-foreground [&_h2]:text-base [&_h2]:font-medium [&_h2]:text-foreground">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Privacidad</h1>
         <p>
           Finesba es un proyecto en desarrollo. Esta página describe qué datos trata la aplicación y

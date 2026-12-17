@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
+import { PageHeader } from "@/components/app/page-header";
 import { Separator } from "@/components/ui/separator";
 import { getMe } from "@/lib/api/me";
 
@@ -17,12 +18,7 @@ export const metadata: Metadata = { title: "Mi cuenta" };
 export default function AccountPage() {
   return (
     <div className="grid max-w-3xl gap-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Mi cuenta</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Gestiona tu perfil, preferencias y seguridad.
-        </p>
-      </div>
+      <PageHeader title="Mi cuenta" description="Gestiona tu perfil, preferencias y seguridad." />
       <Suspense fallback={<AccountSkeleton />}>
         <AccountSections />
       </Suspense>

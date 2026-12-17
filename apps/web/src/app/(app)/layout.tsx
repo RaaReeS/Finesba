@@ -1,44 +1,66 @@
-import Link from "next/link";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 
-import { Logo } from "@/components/brand/logo";
+import { AppSidebar } from "@/components/app/app-sidebar";
+import { AppTopbar } from "@/components/app/app-topbar";
 import { NoticeToast } from "@/components/app/notice-toast";
-import { UserMenu } from "@/components/app/user-menu";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemeSync } from "@/components/app/theme-sync";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { getMe } from "@/lib/api/me";
 
 /**
- * Layout del área privada. El proxy ya ha comprobado la sesión; aquí se
- * cargan los datos del usuario desde el API. La navegación lateral completa
- * llega en la Fase 3.
+ * Shell del área privada: menú lateral plegable (Ctrl+B, recuerda su estado en
+ * una cookie), barra superior y contenido. El proxy ya ha comprobado la sesión.
  */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="flex min-h-svh flex-col">
-      <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <Link href="/panel" aria-label="Finesba, ir al panel" className="rounded-md">
-            <Logo />
-          </Link>
-          <div className="flex items-center gap-1">
-            <ThemeToggle />
-            <Suspense fallback={<div className="size-8 animate-pulse rounded-full bg-muted" />}>
-              <CurrentUserMenu />
-            </Suspense>
-          </div>
-        </div>
-      </header>
-      <main id="contenido" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        {children}
-      </main>
-      <Suspense>
-        <NoticeToast />
-      </Suspense>
-    </div>
+    <Suspense fallback={<AppShellSkeleton />}>
+      <AppShell>{children}</AppShell>
+    </Suspense>
   );
 }
 
-async function CurrentUserMenu() {
-  const me = await getMe();
-  return <UserMenu name={me.profile.full_name ?? me.email ?? "Usuario"} email={me.email ?? ""} />;
+async function AppShell({ children }: { children: React.ReactNode }) {
+  const [cookieStore, me] = await Promise.all([cookies(), getMe()]);
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  const organization = me.organizations.find((o) => o.id === me.profile.default_organization_id);
+
+  return (
+    <SidebarProvider defaultOpen={defaultOpen}>
+      <AppSidebar
+        user={{ name: me.profile.full_name ?? me.email ?? "Usuario", email: me.email ?? "" }}
+        organizationName={organization?.name ?? null}
+      />
+      <SidebarInset id="contenido">
+        <AppTopbar />
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</div>
+      </SidebarInset>
+      <ThemeSync theme={me.settings.theme} />
+      <Suspense>
+        <NoticeToast />
+      </Suspense>
+    </SidebarProvider>
+  );
+}
+
+function AppShellSkeleton() {
+  return (
+    <div className="flex min-h-svh" aria-busy="true">
+      <span className="sr-only">Cargando…</span>
+      <div className="hidden w-64 shrink-0 border-r bg-sidebar p-3 md:block">
+        <div className="h-8 w-28 animate-pulse rounded bg-muted" />
+        <div className="mt-6 grid gap-2">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="h-7 animate-pulse rounded bg-muted" />
+          ))}
+        </div>
+      </div>
+      <div className="flex-1">
+        <div className="h-14 border-b" />
+        <div className="mx-auto max-w-6xl px-6 py-8">
+          <div className="h-8 w-56 animate-pulse rounded bg-muted" />
+        </div>
+      </div>
+    </div>
+  );
 }

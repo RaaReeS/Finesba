@@ -4,7 +4,7 @@
 
 Finesba es una aplicación web SaaS que extrae, valida y analiza facturas mediante OCR e inteligencia artificial. Está pensada para autónomos, pequeñas empresas y departamentos administrativos en España: interfaz en español, importes en euros y validaciones fiscales españolas (NIF/CIF, IVA, IRPF).
 
-> **Estado:** en desarrollo. Fases 1 y 2 de 13 terminadas (entorno, base de datos y autenticación). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
+> **Estado:** en desarrollo. Fases 1 a 3 de 13 terminadas (entorno, base de datos, autenticación e interfaz principal). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
 
 ## Problema que resuelve
 
@@ -165,7 +165,7 @@ pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee
 |---|---|---|
 | API unitarios | 34 | Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`) |
 | API integración | 19 | Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta, coherencia ORM-esquema |
-| E2E (Playwright) | 13 | Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña y eliminación de cuenta |
+| E2E (Playwright) | 22 | Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña, eliminación de cuenta, landing (anclas, FAQ, menú móvil), enlace de salto, 404, menú lateral (Ctrl+B, persistencia, móvil, secciones deshabilitadas) |
 
 ## Estado del proyecto
 
@@ -173,16 +173,15 @@ pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee
 |---|---|
 | 1 · Arquitectura, repositorio y entorno | Terminada |
 | 2 · Base de datos y autenticación | Terminada |
-| 3 · Interfaz principal y navegación | Pendiente |
+| 3 · Interfaz principal y navegación | Terminada |
 | 4 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
 
-**Funciona hoy:** registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md).
+**Funciona hoy:** landing pública, página de estado del servicio, shell de la aplicación con menú lateral plegable, registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md) y [docs/fase-03-interfaz.md](docs/fase-03-interfaz.md).
 
 ## Limitaciones actuales
 
 - Todavía no se pueden subir ni procesar facturas (Fases 4-5); el panel muestra un estado vacío.
 - La eliminación de cuenta aún no borra archivos de Storage porque todavía no se suben archivos; se añadirá en la Fase 4 (la función SQL ya devuelve las organizaciones eliminadas para ello).
-- La preferencia de tema guardada en la cuenta se aplica al elegirla, pero aún no se restaura automáticamente al iniciar sesión en otro navegador.
 - Los clientes de correo que «previsualizan» enlaces podrían consumir el enlace de un solo uso antes que el usuario; en ese caso hay que solicitar uno nuevo.
 - PyMuPDF tiene licencia AGPL-3.0: ver [riesgos](docs/ANALISIS.md#8-riesgos-y-limitaciones) antes de comercializar.
 

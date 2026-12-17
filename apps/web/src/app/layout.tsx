@@ -40,6 +40,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        {/* Enlace para saltar la navegación con teclado o lector de pantalla */}
+        <a
+          href="#contenido"
+          className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Saltar al contenido
+        </a>
         <ThemeProvider>
           {children}
           <Toaster position="bottom-right" />
