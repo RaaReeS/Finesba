@@ -1,0 +1,29 @@
+{
+  "invoice_number": "F-2026-043",
+  "issue_date": "2026-02-17",
+  "due_date": null,
+  "supplier_name": "Laura Ficticio Ejemplo",
+  "supplier_tax_id": "86481961Y",
+  "supplier_iban": "ES4052185491452441064600",
+  "customer_name": "Informática Ficticia Norte S.A.",
+  "customer_tax_id": "B16178394",
+  "subtotal": "993.15",
+  "tax_total": "99.32",
+  "withholding_total": "69.52",
+  "total": "1022.95",
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": null,
+      "amount": "99.32"
+    },
+    {
+      "kind": "irpf",
+      "rate": "7.00",
+      "base": null,
+      "amount": "69.52"
+    }
+  ]
+}

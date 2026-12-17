@@ -1,0 +1,23 @@
+{
+  "invoice_number": "S26/196",
+  "issue_date": "2026-03-27",
+  "due_date": "2026-04-26",
+  "supplier_name": "Informática Ficticia Centro S.A.",
+  "supplier_tax_id": "A17726514",
+  "supplier_iban": null,
+  "customer_name": "Distribuciones Ficticia Norte S.A.",
+  "customer_tax_id": "B28353027",
+  "subtotal": "49.40",
+  "tax_total": "1.98",
+  "total": "51.38",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "1.98"
+    }
+  ]
+}

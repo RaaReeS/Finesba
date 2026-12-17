@@ -6,10 +6,23 @@ comprueba que coinciden con la base de datos real.
 """
 
 import uuid
+from datetime import date as date_type
 from datetime import datetime
+from decimal import Decimal
 from typing import Any, ClassVar
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -113,12 +126,18 @@ class ProcessingJob(TimestampMixin, Base):
         ENUM(*JOB_STATUSES, name="job_status", create_type=False), server_default="queued"
     )
     attempt: Mapped[int] = mapped_column(Integer, server_default="0")
+    max_attempts: Mapped[int] = mapped_column(Integer, server_default="3")
+    run_after: Mapped[datetime] = mapped_column(server_default=func.now())
+    locked_at: Mapped[datetime | None]
+    locked_by: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
     error_code: Mapped[str | None] = mapped_column(Text)
     error_message: Mapped[str | None] = mapped_column(Text)
 
 
 class Invoice(TimestampMixin, Base):
-    """Solo las columnas que usa la API hasta ahora; el resto llega con el pipeline."""
+    """Columnas que usa la API; el resto (categoría, pago, notas…) llega en fases posteriores."""
 
     __tablename__ = "invoices"
 
@@ -131,4 +150,36 @@ class Invoice(TimestampMixin, Base):
         ENUM(*INVOICE_STATUSES, name="invoice_status", create_type=False),
         server_default="pending_processing",
     )
+    invoice_number: Mapped[str | None] = mapped_column(String(60))
+    issue_date: Mapped[date_type | None] = mapped_column(Date)
+    due_date: Mapped[date_type | None] = mapped_column(Date)
+    supplier_name: Mapped[str | None] = mapped_column(String(200))
+    supplier_tax_id: Mapped[str | None] = mapped_column(String(20))
+    supplier_iban: Mapped[str | None] = mapped_column(String(34))
+    customer_name: Mapped[str | None] = mapped_column(String(200))
+    customer_tax_id: Mapped[str | None] = mapped_column(String(20))
+    currency: Mapped[str] = mapped_column(String(3), server_default="EUR")
+    subtotal: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    tax_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    withholding_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     created_by: Mapped[uuid.UUID | None]
+
+
+class ExtractionRecord(Base):
+    """Resultado de cada intento de extracción (histórico, uno por trabajo)."""
+
+    __tablename__ = "extraction_results"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    job_id: Mapped[uuid.UUID] = mapped_column(unique=True)
+    document_id: Mapped[uuid.UUID]
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    text_source: Mapped[str] = mapped_column(Text)
+    raw_text: Mapped[str | None] = mapped_column(Text)
+    data: Mapped[dict[str, Any]]
+    evidence: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

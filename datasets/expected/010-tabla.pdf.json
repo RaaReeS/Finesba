@@ -1,0 +1,29 @@
+{
+  "invoice_number": "A00071",
+  "issue_date": "2026-09-06",
+  "due_date": "2026-10-06",
+  "supplier_name": "Papelería Ficticia Norte S.A.",
+  "supplier_tax_id": "B91725150",
+  "supplier_iban": null,
+  "customer_name": "Suministros Ejemplo Atlántico S.L.",
+  "customer_tax_id": "B97708531",
+  "subtotal": "199.40",
+  "tax_total": "28.74",
+  "total": "228.14",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": "80.00",
+      "amount": "16.80"
+    },
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": "119.40",
+      "amount": "11.94"
+    }
+  ]
+}

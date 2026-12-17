@@ -1,0 +1,29 @@
+{
+  "invoice_number": "A00087",
+  "issue_date": "2026-11-19",
+  "due_date": "2026-12-19",
+  "supplier_name": "Informática Ficticia Mediterráneo S.L.U.",
+  "supplier_tax_id": "A30135750",
+  "supplier_iban": null,
+  "customer_name": "Papelería Ejemplo Atlántico S.L.U.",
+  "customer_tax_id": "B00334318",
+  "subtotal": "541.85",
+  "tax_total": "62.99",
+  "total": "604.84",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": "80.00",
+      "amount": "16.80"
+    },
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": "461.85",
+      "amount": "46.19"
+    }
+  ]
+}

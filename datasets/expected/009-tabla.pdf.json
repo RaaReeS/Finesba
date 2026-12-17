@@ -1,0 +1,29 @@
+{
+  "invoice_number": "A00063",
+  "issue_date": "2026-11-21",
+  "due_date": "2027-01-20",
+  "supplier_name": "Imprenta Prueba Sur S.L.U.",
+  "supplier_tax_id": "B57661266",
+  "supplier_iban": null,
+  "customer_name": "Reformas Demo Atlántico S.A.",
+  "customer_tax_id": "B97405112",
+  "subtotal": "2417.75",
+  "tax_total": "506.83",
+  "total": "2924.58",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": "2409.50",
+      "amount": "506.00"
+    },
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": "8.25",
+      "amount": "0.83"
+    }
+  ]
+}

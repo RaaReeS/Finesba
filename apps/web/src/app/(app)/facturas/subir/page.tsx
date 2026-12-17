@@ -17,15 +17,17 @@ export default function UploadPage({ searchParams }: PageProps<"/facturas/subir"
     <div className="grid grid-cols-1 gap-8">
       <PageHeader
         title="Subir facturas"
-        description="Guarda tus facturas de forma privada. Puedes subir varias a la vez."
+        description="Sube tus facturas en PDF o en foto. Puedes subir varias a la vez."
       />
-      {/* Aviso honesto: la subida funciona; la lectura automática aún no. */}
+      {/* Aviso honesto: la lectura automática funciona, pero puede fallar y aún no hay revisión. */}
       <Alert>
         <Info aria-hidden="true" />
-        <AlertTitle>La lectura automática está en desarrollo</AlertTitle>
+        <AlertTitle>Los datos leídos son un borrador</AlertTitle>
         <AlertDescription>
-          Los documentos que subas se guardan en un almacenamiento privado y quedan en cola. Se
-          procesarán cuando la extracción de datos esté disponible.
+          Finesba lee el texto de cada documento en sus propios servidores, sin enviarlo a servicios
+          externos, y propone proveedor, fechas e importes. La lectura puede equivocarse o dejar
+          campos vacíos: todo queda pendiente de revisión. La pantalla para revisar y confirmar cada
+          factura llegará en la próxima versión.
         </AlertDescription>
       </Alert>
       <Suspense fallback={<Skeleton className="h-52 w-full rounded-xl" />}>

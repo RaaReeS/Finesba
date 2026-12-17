@@ -8,8 +8,9 @@ name: finesba
 services:
   api:
     build: ./apps/api
+    image: finesba-api
     env_file: .env
-    environment:
+    environment: &api-env
       # Dentro del contenedor, "localhost" es el propio contenedor: apuntamos al host.
       DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:55322/postgres
       SUPABASE_URL: http://host.docker.internal:55321
@@ -23,6 +24,23 @@ services:
       - "8000:8000"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  # Procesa la cola de documentos (texto, OCR y extracción). Misma imagen que la API.
+  # Se puede escalar: `docker compose up --scale worker=2`.
+  worker:
+    image: finesba-api
+    command: ["python", "-m", "app.worker"]
+    env_file: .env
+    environment: *api-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      disable: true  # no expone HTTP; si el proceso muere, Docker lo reinicia
+    depends_on:
+      api:
+        condition: service_healthy
+    stop_grace_period: 60s  # termina el documento en curso antes de salir
     restart: unless-stopped
 
   web:

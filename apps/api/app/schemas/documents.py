@@ -1,7 +1,8 @@
 """Modelos de salida de los documentos subidos."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal
 
 from pydantic import BaseModel
@@ -17,6 +18,16 @@ class DuplicateOf(BaseModel):
     created_at: datetime
 
 
+class InvoiceSummary(BaseModel):
+    """Datos leídos automáticamente, pendientes de revisión. Cualquiera puede ser null."""
+
+    supplier_name: str | None
+    invoice_number: str | None
+    issue_date: date | None
+    total: Decimal | None
+    currency: str
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     original_filename: str
@@ -26,6 +37,9 @@ class DocumentOut(BaseModel):
     created_at: datetime
     invoice_id: uuid.UUID | None
     status: InvoiceStatus | None
+    summary: InvoiceSummary | None = None
+    # Motivo del último fallo de procesamiento, redactado para el usuario.
+    error_message: str | None = None
 
 
 class DocumentUploaded(DocumentOut):

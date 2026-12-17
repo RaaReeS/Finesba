@@ -70,6 +70,15 @@ class Settings(BaseSettings):
     max_pdf_pages: int = Field(default=50, ge=1, le=500)
     max_image_pixels: int = Field(default=40_000_000, ge=1_000_000, le=200_000_000)
 
+    # Procesamiento (worker): OCR local con Tesseract y extracción por reglas.
+    ocr_language: str = "spa"
+    ocr_max_pages: int = Field(default=10, ge=1, le=50)
+    ocr_dpi: int = Field(default=300, ge=100, le=400)
+    ocr_timeout_seconds: int = Field(default=60, ge=5, le=600)
+    worker_poll_seconds: float = Field(default=2.0, gt=0, le=60)
+    worker_job_timeout_seconds: int = Field(default=300, ge=10, le=3600)
+    worker_stale_after_seconds: int = Field(default=900, ge=60, le=86400)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

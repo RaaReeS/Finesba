@@ -1,0 +1,23 @@
+{
+  "invoice_number": "2026-0007",
+  "issue_date": "2026-03-02",
+  "due_date": "2026-04-01",
+  "supplier_name": "Transportes Modelo Mediterráneo S.A.",
+  "supplier_tax_id": "B40254252",
+  "supplier_iban": "ES3755681518844729405576",
+  "customer_name": "Consultoría Ejemplo Centro S.L.",
+  "customer_tax_id": "B82256462",
+  "subtotal": "1200.00",
+  "tax_total": "120.00",
+  "total": "1320.00",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": null,
+      "amount": "120.00"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "invoice_number": "S26/189",
+  "issue_date": "2026-08-03",
+  "due_date": "2026-10-02",
+  "supplier_name": "Reformas Ficticia Centro S.L.U.",
+  "supplier_tax_id": "A88841614",
+  "supplier_iban": null,
+  "customer_name": "Distribuciones Modelo Levante S.A.",
+  "customer_tax_id": "B72428840",
+  "subtotal": "2690.40",
+  "tax_total": "564.98",
+  "total": "3255.38",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "564.98"
+    }
+  ]
+}

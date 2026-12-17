@@ -1,0 +1,23 @@
+{
+  "invoice_number": "2026-0031",
+  "issue_date": "2026-10-29",
+  "due_date": "2026-11-28",
+  "supplier_name": "Talleres Modelo Sur S.A.",
+  "supplier_tax_id": "A17806324",
+  "supplier_iban": "ES6775177992298369579318",
+  "customer_name": "Limpiezas Prueba Norte S.L.",
+  "customer_tax_id": "B85628873",
+  "subtotal": "2509.30",
+  "tax_total": "526.95",
+  "total": "3036.25",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "526.95"
+    }
+  ]
+}

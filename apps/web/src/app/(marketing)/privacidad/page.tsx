@@ -36,9 +36,10 @@ export default function PrivacyPage() {
         <section className="grid gap-2">
           <h2>Servicios de terceros</h2>
           <p>
-            Por defecto, las facturas se procesan sin enviarlas a ningún servicio externo de
-            inteligencia artificial. Si en el futuro activas un proveedor externo, se te pedirá
-            consentimiento explícito antes de enviar ningún documento.
+            Las facturas se procesan en los servidores de Finesba: el texto se obtiene del propio
+            PDF o con OCR local (Tesseract) y los datos se extraen con reglas, sin enviarlas a
+            ningún servicio externo de inteligencia artificial. Si en el futuro activas un proveedor
+            externo, se te pedirá consentimiento explícito antes de enviar ningún documento.
           </p>
         </section>
         <section className="grid gap-2">

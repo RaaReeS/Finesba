@@ -1,0 +1,29 @@
+{
+  "invoice_number": "135/26",
+  "issue_date": "2026-09-08",
+  "due_date": "2026-10-08",
+  "supplier_name": "Reformas Ficticia Levante S.A.",
+  "supplier_tax_id": "B51014074",
+  "supplier_iban": null,
+  "customer_name": "Elena Prueba Ficticio",
+  "customer_tax_id": "74773101D",
+  "subtotal": "388.80",
+  "tax_total": null,
+  "total": "490.67",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "81.65"
+    },
+    {
+      "kind": "recargo_equivalencia",
+      "rate": "5.20",
+      "base": null,
+      "amount": "20.22"
+    }
+  ]
+}

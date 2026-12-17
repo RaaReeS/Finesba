@@ -1,0 +1,23 @@
+{
+  "invoice_number": "FAC-20260182",
+  "issue_date": "2026-10-22",
+  "due_date": null,
+  "supplier_name": "Papelería Ejemplo Mediterráneo S.L.",
+  "supplier_tax_id": "A56189152",
+  "supplier_iban": null,
+  "customer_name": "Distribuciones Prueba Mediterráneo S.A.",
+  "customer_tax_id": "B40689945",
+  "subtotal": "1051.35",
+  "tax_total": "105.14",
+  "total": "1156.49",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": null,
+      "amount": "105.14"
+    }
+  ]
+}

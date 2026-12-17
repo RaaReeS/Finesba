@@ -1,0 +1,29 @@
+{
+  "invoice_number": "119/26",
+  "issue_date": "2026-06-23",
+  "due_date": "2026-07-08",
+  "supplier_name": "Consultoría Prueba Norte S.L.",
+  "supplier_tax_id": "B86392859",
+  "supplier_iban": null,
+  "customer_name": "Sergio Prueba Prueba",
+  "customer_tax_id": "30914749N",
+  "subtotal": "1320.00",
+  "tax_total": null,
+  "total": "1665.84",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "277.20"
+    },
+    {
+      "kind": "recargo_equivalencia",
+      "rate": "5.20",
+      "base": null,
+      "amount": "68.64"
+    }
+  ]
+}

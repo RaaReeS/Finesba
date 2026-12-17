@@ -1,0 +1,23 @@
+{
+  "invoice_number": "FAC-20260175",
+  "issue_date": "2026-10-14",
+  "due_date": null,
+  "supplier_name": "Limpiezas Modelo Atlántico S.L.U.",
+  "supplier_tax_id": "A46324604",
+  "supplier_iban": null,
+  "customer_name": "Transportes Ejemplo Norte S.L.U.",
+  "customer_tax_id": "B75906537",
+  "subtotal": "2212.80",
+  "tax_total": "464.69",
+  "total": "2677.49",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "464.69"
+    }
+  ]
+}

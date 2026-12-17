@@ -4,7 +4,7 @@
 
 Finesba es una aplicación web SaaS que extrae, valida y analiza facturas mediante OCR e inteligencia artificial. Está pensada para autónomos, pequeñas empresas y departamentos administrativos en España: interfaz en español, importes en euros y validaciones fiscales españolas (NIF/CIF, IVA, IRPF).
 
-> **Estado:** en desarrollo. Fases 1 a 4 de 13 terminadas (entorno, base de datos, autenticación, interfaz principal y subida de documentos). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
+> **Estado:** en desarrollo. Fases 1 a 5 de 13 terminadas (entorno, base de datos, autenticación, interfaz principal, subida de documentos y extracción automática). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
 
 ## Problema que resuelve
 
@@ -50,7 +50,7 @@ El navegador solo usa Supabase para la sesión; todos los datos pasan por la API
 - Node.js 24 y pnpm 10
 - Python 3.12
 - Docker Desktop (para Supabase local y las imágenes de la aplicación)
-- Tesseract 5 con idioma español, solo si ejecutas el OCR fuera de Docker (a partir de la Fase 5)
+- Tesseract 5 con idioma español (`tesseract-ocr-spa`), solo si ejecutas el worker fuera de Docker y quieres OCR. Sin él, los PDF digitales se procesan igual y los escaneos fallan con un aviso claro
 
 ## Instalación y ejecución en local
 
@@ -70,7 +70,11 @@ python -m venv .venv
 pip install -e ".[dev]"
 uvicorn app.main:app --reload --port 8000
 
-# 4. Frontend (en otra terminal)
+# 4. Worker de procesamiento (en otra terminal, mismo entorno)
+cd apps/api
+python -m app.worker            # lee la cola y extrae los datos de cada documento
+
+# 5. Frontend (en otra terminal)
 cd apps/web
 pnpm install
 pnpm dev                        # http://localhost:3000
@@ -96,7 +100,7 @@ npx supabase db lint            # linter de funciones y políticas
 ### Con Docker
 
 ```bash
-docker compose up --build       # API en :8000 y web en :3000
+docker compose up --build       # API en :8000, worker (con Tesseract) y web en :3000
 ```
 
 La base de datos la sigue proporcionando `npx supabase start`; los contenedores se conectan a ella mediante `host.docker.internal`. Requiere `SUPABASE_PUBLISHABLE_KEY` y `SUPABASE_SECRET_KEY` en el `.env` de la raíz.
@@ -116,6 +120,8 @@ Ver [.env.example](.env.example). Ninguna variable lleva el prefijo `NEXT_PUBLIC
 | `SUPABASE_PUBLISHABLE_KEY` | Web (y tests) | Clave publicable de Supabase |
 | `SUPABASE_SECRET_KEY` | API (y tests) | Solo en el servidor del API: sube, firma y borra documentos en Storage. Sin ella la subida queda desactivada. Los tests la usan para crear usuarios |
 | `SUPABASE_PUBLIC_URL` | API (opcional) | URL de Supabase vista por el navegador, para las URLs firmadas, si difiere de `SUPABASE_URL` (Docker) |
+| `OCR_LANGUAGE`, `OCR_MAX_PAGES`, `OCR_DPI`, `OCR_TIMEOUT_SECONDS` | Worker (opcional) | Idioma de Tesseract (`spa`), páginas escaneadas máximas por documento (10), resolución (300 ppp) y tiempo máximo por página (60 s) |
+| `WORKER_POLL_SECONDS`, `WORKER_JOB_TIMEOUT_SECONDS`, `WORKER_STALE_AFTER_SECONDS` | Worker (opcional) | Espera entre consultas a la cola (2 s), tiempo máximo por documento (300 s) y antigüedad a partir de la cual un trabajo «en curso» se considera abandonado (900 s) |
 | `API_INTERNAL_URL` | Web | URL del API vista por el servidor de Next.js |
 | `SITE_URL` | Web | URL pública del frontend (enlaces de los correos y redirecciones) |
 
@@ -135,7 +141,8 @@ Con la API en marcha y `ENVIRONMENT` distinto de `production`:
 | PATCH | `/v1/me/settings` | Sí | Actualiza preferencias (tema, notificaciones) |
 | DELETE | `/v1/me` | Sí | Elimina la cuenta, sus datos y sus archivos. Cuerpo: `{"confirmation": "ELIMINAR"}` |
 | POST | `/v1/documents` | Sí | Sube un documento. Cuerpo: el archivo en binario; nombre en `X-Filename` (codificado como URL). 201 con `duplicate_of` si ya existía uno idéntico |
-| GET | `/v1/documents?limit&offset` | Sí | Historial de documentos de la organización activa, con su estado |
+| GET | `/v1/documents?limit&offset` | Sí | Historial de documentos de la organización activa, con su estado, el resumen de los datos leídos (`summary`) y el motivo de un fallo (`error_message`) |
+| POST | `/v1/documents/{id}/reprocess` | Sí | Vuelve a encolar el documento. 409 si ya está en cola o su factura está confirmada |
 | GET | `/v1/documents/{id}/url?download` | Sí | URL firmada temporal (120 s) para ver o descargar el archivo |
 | DELETE | `/v1/documents/{id}` | Sí | Elimina el documento, su factura pendiente y el archivo. 409 si la factura ya está confirmada |
 
@@ -159,19 +166,23 @@ pytest -q                       # unitarios + integración (los de integración 
 pytest -q -m "not integration"  # solo unitarios
 ruff check . && ruff format --check . && mypy app tests
 
+# Evaluación de la extracción sobre el dataset ficticio (informe en docs/)
+python -m app.extraction.evaluation --report ../../docs/evaluacion-extraccion.md
+python ../../datasets/generate.py   # regenera el dataset (determinista)
+
 # Web
 cd apps/web
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm build
 pnpm exec playwright install chromium   # solo la primera vez
-pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee los correos en Mailpit)
+pnpm test:e2e                   # requiere la API en :8000, el worker y Supabase local (lee los correos en Mailpit)
 E2E_PORT=3123 pnpm test:e2e     # en otro puerto (si ya tienes `pnpm dev` en el 3000: Playwright lo reutilizaría)
 ```
 
 | Suite | Tests | Qué cubre |
 |---|---|---|
-| API unitarios | 66 | Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`), validación de archivos (firma real, extensión, PDF dañado o cifrado, páginas, imágenes truncadas o gigantes, nombres), cliente de Storage |
-| API integración | 32 | Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta (incluidos sus archivos), coherencia ORM-esquema, subida, duplicados, límites, URLs firmadas, acceso entre organizaciones (API y Storage directo), borrado de documentos |
-| E2E (Playwright) | 29 | Subida múltiple con progreso, rechazo en navegador y servidor, aviso de duplicados, apertura y descarga con URL firmada, borrado con confirmación, acceso desde otra cuenta, CSRF, Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña, eliminación de cuenta, landing (anclas, FAQ, menú móvil), enlace de salto, 404, menú lateral (Ctrl+B, persistencia, móvil, secciones deshabilitadas) |
+| API unitarios | 104 | Extracción por reglas (facturas clásicas, IRPF, tablas multi-tipo, datos ausentes = `null`, instrucciones dentro del documento), verificación de evidencias, texto de PDF y OCR, NIF/NIE/CIF, IBAN, importes y fechas, **evaluación sobre 34 facturas ficticias** (los 6 escaneos solo se evalúan si hay Tesseract: en Docker y CI), Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`), validación de archivos (firma real, extensión, PDF dañado o cifrado, páginas, imágenes truncadas o gigantes, nombres), cliente de Storage |
+| API integración | 40 | Worker con la cola real: subida → borrador pendiente de revisión, resultados y evidencias guardados, documento ilegible sin reintento, error temporal con reintento diferido, reprocesado, factura confirmada nunca sobrescrita, trabajos abandonados, tabla de impuestos multi-tipo; Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta (incluidos sus archivos), coherencia ORM-esquema, subida, duplicados, límites, URLs firmadas, acceso entre organizaciones (API y Storage directo), borrado de documentos |
+| E2E (Playwright) | 31 | Extracción con el worker real (resumen en el historial), error con reintento, Subida múltiple con progreso, rechazo en navegador y servidor, aviso de duplicados, apertura y descarga con URL firmada, borrado con confirmación, acceso desde otra cuenta, CSRF, Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña, eliminación de cuenta, landing (anclas, FAQ, menú móvil), enlace de salto, 404, menú lateral (Ctrl+B, persistencia, móvil, secciones deshabilitadas) |
 
 ## Estado del proyecto
 
@@ -181,13 +192,18 @@ E2E_PORT=3123 pnpm test:e2e     # en otro puerto (si ya tienes `pnpm dev` en el 
 | 2 · Base de datos y autenticación | Terminada |
 | 3 · Interfaz principal y navegación | Terminada |
 | 4 · Subida y almacenamiento de documentos | Terminada |
-| 5 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
+| 5 · Texto, OCR y extracción por reglas | Terminada |
+| 6 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
 
-**Funciona hoy:** subida múltiple de facturas (PDF, JPG, PNG) con progreso, validación del contenido real en el servidor, almacenamiento privado, apertura y descarga con URLs firmadas, historial y borrado; landing pública, página de estado del servicio, shell de la aplicación con menú lateral plegable, registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md) [docs/fase-03-interfaz.md](docs/fase-03-interfaz.md) y [docs/fase-04-documentos.md](docs/fase-04-documentos.md).
+**Funciona hoy:** lectura automática de cada factura subida (texto de PDF digitales u OCR local de escaneos y fotos) y extracción por reglas de proveedor, NIF, número, fechas, bases, impuestos, retenciones y total, con la línea de origen de cada dato; cola de procesamiento con reintentos; resumen y errores en el historial; subida múltiple de facturas (PDF, JPG, PNG) con progreso, validación del contenido real en el servidor, almacenamiento privado, apertura y descarga con URLs firmadas, historial y borrado; landing pública, página de estado del servicio, shell de la aplicación con menú lateral plegable, registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md) [docs/fase-03-interfaz.md](docs/fase-03-interfaz.md) [docs/fase-04-documentos.md](docs/fase-04-documentos.md) y [docs/fase-05-extraccion.md](docs/fase-05-extraccion.md). Resultados de la extracción: [docs/evaluacion-extraccion.md](docs/evaluacion-extraccion.md).
 
 ## Limitaciones actuales
 
-- Los documentos se guardan y quedan «En cola», pero todavía no se procesan: la extracción de datos llega en la Fase 5. El panel sigue mostrando un estado vacío.
+- Los datos extraídos quedan «Pendientes de revisión», pero aún no hay pantalla para revisarlos, corregirlos y confirmarlos (Fase 6). Por eso el panel sigue vacío: solo cuentan las facturas confirmadas.
+- La extracción por reglas funciona bien con maquetaciones parecidas a las del dataset, pero con formatos nuevos deja campos vacíos o, en nombres, arrastra la etiqueta («Razón social: …»). Ver la [evaluación](docs/evaluacion-extraccion.md): el dataset es ficticio y creado por el propio proyecto, así que sus cifras **no** miden la precisión con facturas reales.
+- No se extraen las líneas de concepto (cantidad, precio) ni se calcula nada: solo se lee lo impreso. Las comprobaciones de cuadre llegan en la Fase 6.
+- El OCR (Tesseract) confunde a veces letras y cifras parecidas (O/0, D/0) en números de factura. Funciona peor con fotos torcidas, oscuras o de baja resolución.
+- Sin Tesseract instalado (p. ej. el worker en Windows sin instalarlo), los escaneos fallan con el aviso «OCR no disponible»; los PDF digitales funcionan.
 - Si Storage falla justo después de borrar una cuenta o un documento, el archivo queda sin referencia (inaccesible, porque ya nadie puede firmar una URL para él) y se registra en el log para borrarlo a mano. No hay todavía una tarea automática de limpieza.
 - Las URLs firmadas son válidas durante 120 s para cualquiera que tenga el enlace; la web las genera en el momento del clic y no las muestra en la página.
 - Aún no hay límite de subidas por usuario y minuto (Fase 12).

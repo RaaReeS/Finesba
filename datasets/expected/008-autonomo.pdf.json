@@ -1,0 +1,29 @@
+{
+  "invoice_number": "F-2026-059",
+  "issue_date": "2026-02-27",
+  "due_date": null,
+  "supplier_name": "Pablo Ficticio Prueba",
+  "supplier_tax_id": "67011675W",
+  "supplier_iban": "ES2242300487645291280845",
+  "customer_name": "Imprenta Demo Sur S.A.",
+  "customer_tax_id": "B36836948",
+  "subtotal": "39.90",
+  "tax_total": "8.38",
+  "withholding_total": "5.99",
+  "total": "42.29",
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "8.38"
+    },
+    {
+      "kind": "irpf",
+      "rate": "15.00",
+      "base": null,
+      "amount": "5.99"
+    }
+  ]
+}

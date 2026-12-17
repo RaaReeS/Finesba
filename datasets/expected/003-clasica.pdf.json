@@ -1,0 +1,23 @@
+{
+  "invoice_number": "2026-0023",
+  "issue_date": "2026-08-27",
+  "due_date": "2026-10-26",
+  "supplier_name": "Reformas Ejemplo Mediterráneo S.A.",
+  "supplier_tax_id": "B62097308",
+  "supplier_iban": "ES2219331908452059972837",
+  "customer_name": "Imprenta Ficticia Centro S.L.",
+  "customer_tax_id": "B15463334",
+  "subtotal": "1476.60",
+  "tax_total": "59.06",
+  "total": "1535.66",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "59.06"
+    }
+  ]
+}

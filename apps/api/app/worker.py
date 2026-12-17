@@ -1,0 +1,81 @@
+"""Worker de procesamiento: `python -m app.worker`.
+
+Consume la cola `processing_jobs` de PostgreSQL. Se pueden arrancar varios a la
+vez (cada trabajo lo reserva uno solo gracias a `FOR UPDATE SKIP LOCKED`).
+
+Se detiene limpiamente con SIGINT/SIGTERM: termina el trabajo en curso y sale.
+Si muere de golpe, el trabajo queda "running" y otro worker lo recupera cuando
+supera `WORKER_STALE_AFTER_SECONDS`.
+"""
+
+import asyncio
+import contextlib
+import logging
+import os
+import signal
+import socket
+
+from app.core.config import Settings, get_settings
+from app.core.logging import configure_logging
+from app.db.session import Database
+from app.pipeline.text import TesseractOcr
+from app.services.processing import Processor
+from app.storage.client import storage_from_settings
+
+logger = logging.getLogger("app.worker")
+REAP_EVERY_SECONDS = 60
+
+
+async def run(settings: Settings, stop: asyncio.Event) -> None:
+    storage = storage_from_settings(settings)
+    if storage is None:
+        raise SystemExit("Falta configurar SUPABASE_URL y SUPABASE_SECRET_KEY para el worker.")
+    db = Database(settings)
+    if not db.configured:
+        raise SystemExit("Falta configurar DATABASE_URL para el worker.")
+    db.connect()
+    ocr = TesseractOcr(language=settings.ocr_language, timeout_seconds=settings.ocr_timeout_seconds)
+    if not TesseractOcr.available():
+        logger.warning("Tesseract no está instalado: los escaneos fallarán con 'ocr_unavailable'")
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"
+    processor = Processor(db, storage, settings, ocr, worker_id)
+    logger.info("Worker iniciado", extra={"worker": worker_id})
+    loop = asyncio.get_running_loop()
+    last_reap = 0.0
+    try:
+        while not stop.is_set():
+            try:
+                if loop.time() - last_reap >= REAP_EVERY_SECONDS:
+                    await processor.reap_stale()
+                    last_reap = loop.time()
+                if await processor.run_once():
+                    continue  # puede haber más trabajos: sin esperar
+            except Exception:
+                # Base de datos o Storage caídos: se registra y se reintenta tras la espera.
+                logger.exception("Error en el bucle del worker")
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), timeout=settings.worker_poll_seconds)
+    finally:
+        await storage.aclose()
+        await db.disconnect()
+        logger.info("Worker detenido")
+
+
+def main() -> None:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    stop = asyncio.Event()
+
+    async def runner() -> None:
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            with contextlib.suppress(NotImplementedError):  # Windows no admite señales en el bucle
+                loop.add_signal_handler(sig, stop.set)
+        await run(settings, stop)
+
+    with contextlib.suppress(KeyboardInterrupt):
+        asyncio.run(runner())
+
+
+if __name__ == "__main__":
+    main()

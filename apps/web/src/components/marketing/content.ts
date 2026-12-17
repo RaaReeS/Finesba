@@ -31,8 +31,8 @@ export const FEATURES: Feature[] = [
     icon: ScanText,
     title: "Extracción automática",
     description:
-      "Lee el texto de los PDF digitales y aplica OCR a escaneos y fotos para obtener proveedor, NIF, fechas, conceptos, bases, IVA, retenciones y total.",
-    status: "in_progress",
+      "Lee el texto de los PDF digitales y aplica OCR a escaneos y fotos para proponer proveedor, NIF, número, fechas, bases, IVA, retenciones y total. Funciona con reglas en el propio servidor: con formatos poco habituales algunos campos pueden quedar vacíos.",
+    status: "available",
   },
   {
     icon: FileSearch,
@@ -124,7 +124,7 @@ export const AUDIENCES: { icon: LucideIcon; title: string; points: string[] }[] 
 export const FAQ = [
   {
     q: "¿Qué documentos puedo subir?",
-    a: "Facturas en PDF, JPG o PNG de hasta 15 MB (los PDF, de hasta 50 páginas). La lectura automática, aún en desarrollo, extraerá el texto directamente de los PDF digitales y aplicará OCR a escaneos y fotos.",
+    a: "Facturas en PDF, JPG o PNG de hasta 15 MB (los PDF, de hasta 50 páginas). De los PDF digitales se lee el texto directamente; a los escaneos y fotos se les aplica OCR (hasta 10 páginas por documento). Una foto nítida y recta da mejores resultados.",
   },
   {
     q: "¿Tengo que contratar un servicio de inteligencia artificial?",

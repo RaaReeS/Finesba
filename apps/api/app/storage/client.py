@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx2 as httpx
 
+from app.core.config import Settings
 from app.core.errors import AppError
 
 logger = logging.getLogger(__name__)
@@ -72,7 +73,11 @@ class StorageClient:
             # solo el código para el diagnóstico.
             logger.error(
                 "Error de Storage",
-                extra={"status": response.status_code, "op": method, "error": _error_code(response)},
+                extra={
+                    "status": response.status_code,
+                    "op": method,
+                    "error": _error_code(response),
+                },
             )
             raise StorageUnavailableError()
         return response
@@ -89,7 +94,13 @@ class StorageClient:
             },
         )
 
-    async def sign(self, path: str, *, expires_in: int, download_as: str | None = None) -> SignedUrl:
+    async def download(self, path: str) -> bytes:
+        response = await self._request("GET", f"/object/{self._object(path)}")
+        return response.content
+
+    async def sign(
+        self, path: str, *, expires_in: int, download_as: str | None = None
+    ) -> SignedUrl:
         response = await self._request(
             "POST", f"/object/sign/{self._object(path)}", json={"expiresIn": expires_in}
         )
@@ -136,3 +147,16 @@ def _error_code(response: httpx.Response) -> str:
     except ValueError:
         return "invalid_body"
     return str(body.get("error") or body.get("code") or "unknown")
+
+
+def storage_from_settings(settings: Settings) -> StorageClient | None:
+    """Cliente de Storage, o None si faltan la URL o la clave secreta."""
+    key = settings.supabase_secret_key
+    if settings.storage_url is None or settings.storage_public_url is None or key is None:
+        return None
+    return StorageClient(
+        base_url=settings.storage_url,
+        public_url=settings.storage_public_url,
+        secret_key=key.get_secret_value(),
+        bucket=settings.storage_bucket,
+    )

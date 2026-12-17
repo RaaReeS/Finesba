@@ -1,0 +1,23 @@
+{
+  "invoice_number": "2026-0015",
+  "issue_date": "2026-10-27",
+  "due_date": "2026-11-26",
+  "supplier_name": "Transportes Ficticia Sur S.L.",
+  "supplier_tax_id": "A72042963",
+  "supplier_iban": "ES4848876634400297875347",
+  "customer_name": "Distribuciones Ejemplo Mediterráneo S.L.U.",
+  "customer_tax_id": "B76637701",
+  "subtotal": "4244.30",
+  "tax_total": "169.77",
+  "total": "4414.07",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "169.77"
+    }
+  ]
+}

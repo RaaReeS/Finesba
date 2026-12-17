@@ -8,6 +8,9 @@ import { registerAndConfirm } from "./support/users";
 const FIXTURES = path.join(__dirname, "fixtures");
 const PDF = path.join(FIXTURES, "factura-ejemplo.pdf");
 const PNG = path.join(FIXTURES, "ticket-ejemplo.png");
+// Imagen en blanco: siempre falla (sin texto legible o, si el servidor no tiene OCR,
+// porque el OCR no está disponible). Sirve para probar el error y el reintento.
+const BLANK = path.join(FIXTURES, "en-blanco.png");
 
 async function openUploads(page: Page) {
   await registerAndConfirm(page);
@@ -37,7 +40,8 @@ test.describe("Subida de documentos", () => {
 
     const pdfRow = historyRow(page, "factura-ejemplo.pdf");
     await expect(pdfRow).toContainText("PDF · 1 página");
-    await expect(pdfRow).toContainText("En cola");
+    // Si el worker está en marcha puede haberlo procesado ya.
+    await expect(pdfRow).toContainText(/En cola|Procesando|Pendiente de revisión/);
     await expect(historyRow(page, "ticket-ejemplo.png")).toContainText("PNG");
   });
 
@@ -124,5 +128,30 @@ test.describe("Subida de documentos", () => {
       data: readFileSync(PDF),
     });
     expect(response.status()).toBe(403);
+  });
+
+  test.describe("procesamiento (requiere el worker en marcha)", () => {
+    test("extrae los datos de una factura digital", async ({ page }) => {
+      await openUploads(page);
+      await fileInput(page).setInputFiles([PDF]);
+      const row = historyRow(page, "factura-ejemplo.pdf");
+      // El historial se actualiza solo mientras hay documentos en cola.
+      await expect(row).toContainText("Pendiente de revisión", { timeout: 30_000 });
+      await expect(row).toContainText("Papelería Ejemplo S.L. · Nº 2026-0147 · 03/11/2026");
+      await expect(row).toContainText("145,20 €");
+    });
+
+    test("muestra el error y permite reintentar", async ({ page }) => {
+      await openUploads(page);
+      await fileInput(page).setInputFiles([BLANK]);
+      const row = historyRow(page, "en-blanco.png");
+      await expect(row).toContainText("Error al procesar", { timeout: 30_000 });
+      await expect(row).toContainText(/No se ha encontrado texto legible|OCR\) no está disponible/);
+
+      await row.getByRole("button", { name: "Volver a procesar en-blanco.png" }).click();
+      await expect(page.getByText("Documento en cola de nuevo.")).toBeVisible();
+      // Vuelve a fallar (la imagen sigue en blanco), pero se ha procesado otra vez.
+      await expect(row).toContainText("Error al procesar", { timeout: 30_000 });
+    });
   });
 });

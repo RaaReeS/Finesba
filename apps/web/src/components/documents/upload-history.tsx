@@ -10,7 +10,9 @@ import {
 import Link from "next/link";
 
 import { EmptyState } from "@/components/app/empty-state";
+import { AutoRefresh } from "@/components/documents/auto-refresh";
 import { DeleteDocumentButton } from "@/components/documents/delete-document-button";
+import { RetryDocumentButton } from "@/components/documents/retry-document-button";
 import { StatusBadge } from "@/components/documents/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { listDocuments } from "@/lib/api/documents";
+import { type InvoiceSummary, listDocuments } from "@/lib/api/documents";
 import { formatBytes } from "@/lib/documents/rules";
 
 export const PAGE_SIZE = 20;
@@ -40,6 +42,25 @@ function describe(mime: string, pages: number | null, size: number) {
   return `${kind}${pageText} · ${formatBytes(size)}`;
 }
 
+function money(amount: string, currency: string) {
+  // Intl acepta el decimal como texto: no pasa por coma flotante.
+  return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(
+    amount as Intl.StringNumericLiteral,
+  );
+}
+
+function summaryText(summary: InvoiceSummary) {
+  const parts = [
+    summary.supplier_name,
+    summary.invoice_number ? `Nº ${summary.invoice_number}` : null,
+    summary.issue_date ? summary.issue_date.split("-").reverse().join("/") : null,
+    summary.total ? money(summary.total, summary.currency) : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "No se han encontrado datos: revísalo a mano";
+}
+
+const IN_PROGRESS = new Set(["pending_processing", "processing"]);
+
 export async function UploadHistory({ page, canDelete }: { page: number; canDelete: boolean }) {
   const data = await listDocuments((page - 1) * PAGE_SIZE, PAGE_SIZE);
 
@@ -57,9 +78,11 @@ export async function UploadHistory({ page, canDelete }: { page: number; canDele
   const first = data.offset + 1;
   const last = data.offset + data.items.length;
   const pages = Math.ceil(data.total / PAGE_SIZE);
+  const inProgress = data.items.some((doc) => doc.status && IN_PROGRESS.has(doc.status));
 
   return (
     <div className="grid grid-cols-1 gap-3">
+      <AutoRefresh active={inProgress} />
       <div className="rounded-xl border bg-card">
         <Table>
           <TableHeader>
@@ -87,6 +110,19 @@ export async function UploadHistory({ page, canDelete }: { page: number; canDele
                         <p className="text-xs text-muted-foreground">
                           {describe(doc.mime_type, doc.page_count, doc.size_bytes)}
                         </p>
+                        {doc.summary ? (
+                          <p
+                            className="mt-1 truncate text-xs text-foreground/80"
+                            title={summaryText(doc.summary)}
+                          >
+                            {summaryText(doc.summary)}
+                          </p>
+                        ) : null}
+                        {doc.status === "failed" && doc.error_message ? (
+                          <p className="mt-1 text-xs whitespace-normal text-destructive">
+                            {doc.error_message}
+                          </p>
+                        ) : null}
                         {/* En móvil, fecha y estado van bajo el nombre en lugar de en columnas. */}
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
                           <StatusBadge status={doc.status} />
@@ -107,6 +143,9 @@ export async function UploadHistory({ page, canDelete }: { page: number; canDele
                   </TableCell>
                   <TableCell className="pr-4">
                     <div className="flex justify-end gap-0.5">
+                      {canDelete && doc.status === "failed" ? (
+                        <RetryDocumentButton id={doc.id} filename={doc.original_filename} />
+                      ) : null}
                       <Button
                         asChild
                         variant="ghost"

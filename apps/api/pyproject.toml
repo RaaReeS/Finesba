@@ -15,6 +15,7 @@ dependencies = [
     # AGPL-3.0: ver "Riesgos" en docs/ANALISIS.md antes de comercializar.
     "pymupdf>=1.26",
     "pillow>=11.3",
+    "pytesseract>=0.3.13",
 ]
 
 [project.optional-dependencies]

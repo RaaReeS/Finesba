@@ -21,8 +21,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      # Tesseract (OCR) para evaluar también los escaneos del dataset.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-spa
       - run: pip install -e ".[dev]"
-      - run: ruff check .
+      - run: ruff check . ../../datasets
+      - run: ruff format --check ../../datasets
       - run: ruff format --check .
       - run: mypy app tests
       - run: pytest -q -m "not integration"
@@ -68,13 +71,14 @@ jobs:
           pnpm lint && pnpm format:check && pnpm typecheck
           pnpm build
 
-      - name: Arrancar API
+      - name: Arrancar API y worker
         working-directory: apps/api
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
           SUPABASE_URL: http://127.0.0.1:55321
         run: |
           uvicorn app.main:app --port 8000 &
+          python -m app.worker > worker.log 2>&1 &
           timeout 30 bash -c 'until curl -sf http://localhost:8000/health/ready; do sleep 1; done'
 
       - name: Playwright
@@ -92,5 +96,7 @@ jobs:
         if: failure()
         with:
           name: playwright-report
-          path: apps/web/test-results
+          path: |
+            apps/web/test-results
+            apps/api/worker.log
           retention-days: 7

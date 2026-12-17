@@ -17,7 +17,7 @@ from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
-from app.storage.client import StorageClient
+from app.storage.client import storage_from_settings
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -28,7 +28,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db.connect()
-        app.state.storage = build_storage(settings)
+        app.state.storage = storage_from_settings(settings)
         yield
         if app.state.storage is not None:
             await app.state.storage.aclose()
@@ -72,18 +72,6 @@ def build_token_verifier(settings: Settings) -> TokenVerifier | None:
         return None
     jwks = JwksCache(settings.jwks_url, ttl_seconds=settings.jwks_cache_seconds)
     return TokenVerifier(jwks, issuer=settings.jwt_issuer, audience=settings.supabase_jwt_audience)
-
-
-def build_storage(settings: Settings) -> StorageClient | None:
-    key = settings.supabase_secret_key
-    if settings.storage_url is None or settings.storage_public_url is None or key is None:
-        return None
-    return StorageClient(
-        base_url=settings.storage_url,
-        public_url=settings.storage_public_url,
-        secret_key=key.get_secret_value(),
-        bucket=settings.storage_bucket,
-    )
 
 
 app = create_app()

@@ -17,6 +17,7 @@ import logging
 import uuid
 
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -29,6 +30,7 @@ from app.schemas.documents import (
     DocumentPage,
     DocumentUploaded,
     DuplicateOf,
+    InvoiceSummary,
     SignedUrlOut,
 )
 from app.services import audit
@@ -40,6 +42,16 @@ logger = logging.getLogger(__name__)
 class NoOrganizationError(ConflictError):
     code = "no_active_organization"
     message = "Tu cuenta no tiene una organización activa."
+
+
+class AlreadyProcessingError(ConflictError):
+    code = "document_already_processing"
+    message = "El documento ya está en cola o procesándose."
+
+
+class NotReprocessableError(ConflictError):
+    code = "document_not_reprocessable"
+    message = "Este documento no se puede volver a procesar."
 
 
 class ValidatedInvoiceError(ConflictError):
@@ -165,6 +177,21 @@ async def upload_document(
     return DocumentUploaded(**out.model_dump(), duplicate_of=duplicate)
 
 
+_SUMMARY_STATUSES = ("needs_review", "validated")
+
+
+def _summary(invoice: Invoice | None) -> InvoiceSummary | None:
+    if invoice is None or invoice.status not in _SUMMARY_STATUSES:
+        return None
+    return InvoiceSummary(
+        supplier_name=invoice.supplier_name,
+        invoice_number=invoice.invoice_number,
+        issue_date=invoice.issue_date,
+        total=invoice.total,
+        currency=invoice.currency,
+    )
+
+
 async def list_documents(
     session: AsyncSession, user: AuthUser, *, limit: int, offset: int
 ) -> DocumentPage:
@@ -172,16 +199,71 @@ async def list_documents(
     total = await session.scalar(
         select(func.count()).select_from(Document).where(Document.organization_id == org_id)
     )
+    # Último trabajo de cada documento (para mostrar el motivo de un fallo).
+    last_job = (
+        select(ProcessingJob.error_message)
+        .where(ProcessingJob.document_id == Document.id)
+        .order_by(ProcessingJob.created_at.desc())
+        .limit(1)
+        .correlate(Document)
+        .scalar_subquery()
+    )
     rows = await session.execute(
-        select(Document, Invoice.id, Invoice.status)
+        select(Document, Invoice, last_job)
         .outerjoin(Invoice, Invoice.document_id == Document.id)
         .where(Document.organization_id == org_id)
         .order_by(Document.created_at.desc(), Document.id.desc())
         .limit(limit)
         .offset(offset)
     )
-    items = [_to_out(doc, inv_id, status) for doc, inv_id, status in rows.all()]
+    items = []
+    for doc, invoice, error in rows.all():
+        out = _to_out(doc, invoice.id if invoice else None, invoice.status if invoice else None)
+        out.summary = _summary(invoice)
+        if out.status == "failed":
+            out.error_message = error
+        items.append(out)
     return DocumentPage(items=items, total=total or 0, limit=limit, offset=offset)
+
+
+async def reprocess_document(
+    session: AsyncSession, user: AuthUser, document_id: uuid.UUID
+) -> DocumentOut:
+    """Encola un nuevo procesamiento (p. ej. tras un fallo). Nunca toca facturas confirmadas."""
+    user_id = uuid.UUID(user.id)
+    org_id = await _active_org(session, user, write=True)
+    doc = await _get_document(session, org_id, document_id)
+    invoice = await session.scalar(
+        select(Invoice)
+        .where(Invoice.document_id == doc.id, Invoice.organization_id == org_id)
+        .with_for_update()
+    )
+    if invoice is None or invoice.status == "validated":
+        raise NotReprocessableError()
+    active = await session.scalar(
+        select(func.count())
+        .select_from(ProcessingJob)
+        .where(ProcessingJob.document_id == doc.id, ProcessingJob.status.in_(("queued", "running")))
+    )
+    if active:
+        raise AlreadyProcessingError()
+    invoice.status = "pending_processing"
+    session.add(ProcessingJob(organization_id=org_id, document_id=doc.id))
+    try:
+        await session.flush()
+    except IntegrityError as exc:  # índice único: ya hay un trabajo activo
+        await session.rollback()
+        raise AlreadyProcessingError() from exc
+    audit.record(
+        session,
+        actor_id=user_id,
+        organization_id=org_id,
+        action="document.reprocess_requested",
+        entity_type="document",
+        entity_id=doc.id,
+    )
+    await session.commit()
+    return _to_out(doc, invoice.id, "pending_processing")
 
 
 async def _get_document(

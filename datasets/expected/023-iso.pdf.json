@@ -1,0 +1,23 @@
+{
+  "invoice_number": "INV-0163",
+  "issue_date": "2026-08-10",
+  "due_date": "2026-08-25",
+  "supplier_name": "Informática Demo Mediterráneo S.A.",
+  "supplier_tax_id": "B60933363",
+  "supplier_iban": null,
+  "customer_name": "Reformas Modelo Atlántico S.A.",
+  "customer_tax_id": "B15395379",
+  "subtotal": "1200.00",
+  "tax_total": "252.00",
+  "total": "1452.00",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "252.00"
+    }
+  ]
+}

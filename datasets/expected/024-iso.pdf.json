@@ -1,0 +1,23 @@
+{
+  "invoice_number": "INV-0171",
+  "issue_date": "2026-07-01",
+  "due_date": "2026-07-16",
+  "supplier_name": "Papelería Modelo Sur S.L.U.",
+  "supplier_tax_id": "B48170179",
+  "supplier_iban": null,
+  "customer_name": "Reformas Modelo Centro S.A.",
+  "customer_tax_id": "B59422048",
+  "subtotal": "499.70",
+  "tax_total": "19.99",
+  "total": "519.69",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "19.99"
+    }
+  ]
+}

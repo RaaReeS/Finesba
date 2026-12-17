@@ -1,0 +1,29 @@
+{
+  "invoice_number": "127/26",
+  "issue_date": "2026-03-29",
+  "due_date": "2026-05-28",
+  "supplier_name": "Imprenta Ejemplo Sur S.L.U.",
+  "supplier_tax_id": "A78982063",
+  "supplier_iban": null,
+  "customer_name": "Pablo Modelo Ficticio",
+  "customer_tax_id": "75540675G",
+  "subtotal": "3078.90",
+  "tax_total": null,
+  "total": "3217.45",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "123.16"
+    },
+    {
+      "kind": "recargo_equivalencia",
+      "rate": "0.50",
+      "base": null,
+      "amount": "15.39"
+    }
+  ]
+}

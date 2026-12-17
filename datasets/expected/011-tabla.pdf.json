@@ -1,0 +1,29 @@
+{
+  "invoice_number": "A00079",
+  "issue_date": "2026-10-03",
+  "due_date": "2026-12-02",
+  "supplier_name": "Limpiezas Modelo Levante S.A.",
+  "supplier_tax_id": "A99442238",
+  "supplier_iban": null,
+  "customer_name": "Consultoría Prueba Atlántico S.A.",
+  "customer_tax_id": "B59932129",
+  "subtotal": "1140.00",
+  "tax_total": "166.80",
+  "total": "1306.80",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": "480.00",
+      "amount": "100.80"
+    },
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": "660.00",
+      "amount": "66.00"
+    }
+  ]
+}

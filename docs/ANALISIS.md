@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 4 (diciembre de 2026).
+> Última revisión: Fase 5 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 
@@ -69,10 +69,11 @@ Finesba/
 │   │   │   ├── core/             # Configuración, errores, logging, middleware, seguridad
 │   │   │   ├── api/routes/       # Endpoints HTTP (capa fina: valida y delega)
 │   │   │   ├── db/               # Sesión SQLAlchemy y modelos de lectura
-│   │   │   ├── domain/           # Reglas de negocio puras (validaciones fiscales, cálculos)   [Fase 5-6]
+│   │   │   ├── domain/           # Reglas puras: importes, fechas, NIF/NIE/CIF, IBAN, archivos  [Fase 4-5]
 │   │   │   ├── services/         # Casos de uso (subir factura, confirmar, exportar…)         [Fase 4+]
-│   │   │   ├── pipeline/         # Etapas: validación de archivo, texto, OCR, extracción     [Fase 5]
-│   │   │   ├── ai/               # Adaptadores: rules, ollama, openai, gemini               [Fase 5, 10]
+│   │   │   ├── pipeline/         # Obtención de texto: PyMuPDF (PDF digital) o Tesseract (OCR) [Fase 5]
+│   │   │   ├── extraction/       # Esquema, evidencias, extractor por reglas, evaluación      [Fase 5]
+│   │   │   │                     # (adaptadores Ollama, OpenAI y Gemini en la Fase 10)
 │   │   │   └── worker.py         # Consumidor de la cola de procesamiento                   [Fase 5]
 │   │   ├── tests/                # Pytest (unitarios + integración)
 │   │   └── Dockerfile
@@ -86,7 +87,7 @@ Finesba/
 │   ├── config.jsonc              # Configuración local de Supabase (Auth, Storage…)
 │   ├── migrations/               # SQL versionado: tablas, índices, RLS            [Fase 2]
 │   └── seed.sql                  # Categorías iniciales                            [Fase 2]
-├── datasets/                     # Facturas ficticias + resultados esperados        [Fase 5]
+├── datasets/                     # Generador de facturas ficticias + resultados esperados [Fase 5]
 ├── docs/                         # Análisis, ADRs, diagrama ER, informes de métricas
 ├── .github/workflows/ci.yml      # Lint, tipos y tests en cada push
 ├── docker-compose.yml
@@ -166,10 +167,12 @@ sequenceDiagram
     else Imagen o PDF escaneado
         K->>K: Rasteriza y aplica Tesseract (spa)
     end
-    K->>K: Extractor (reglas o LLM) → JSON validado con Pydantic + evidencias
-    K->>K: Validación determinista (Decimal): sumas, IVA, NIF/CIF, duplicados, vencimiento
-    K->>Q: Guarda extraction_results + alertas → "pendiente de revisión"
-    W->>A: Consulta estado (polling)
+    K->>K: Extractor (reglas hoy; LLM opcional en Fase 10) → JSON validado con Pydantic + evidencias
+    K->>K: enforce_evidence: descarta valores sin línea de origen en el texto
+    K->>Q: Guarda extraction_results, borrador de la factura → "pendiente de revisión"
+    Note over K,Q: Fallo permanente (ilegible, sin OCR) → "failed"<br/>Fallo temporal → reintento a los 30/60/120 s
+    W->>A: Consulta estado (refresco cada 3 s mientras hay documentos en cola)
+    Note over U,A: Fase 6: validación determinista (Decimal) de sumas, IVA, NIF/CIF, duplicados…
     U->>W: Revisa, corrige y confirma
     W->>A: POST /v1/invoices/{id}/confirm
     A->>A: Revalida, crea/vincula proveedor, guarda definitivamente, audita
@@ -178,7 +181,7 @@ sequenceDiagram
 Reglas de la extracción:
 
 - El resultado se valida contra un esquema Pydantic estricto. Lo que no aparece en el documento es `null`.
-- Cada campo guarda su **evidencia** (fragmento de texto original y página). Si un LLM devuelve un valor cuya evidencia no aparece literalmente en el texto, el valor se descarta.
+- Cada campo guarda su **evidencia** (línea de texto original y página). Un valor solo se conserva si esa línea aparece literalmente en el texto del documento **y** el valor está en ella (el importe, la fecha, el NIF…). Se aplica a cualquier extractor, también a las reglas.
 - El texto de la factura se trata como **datos no confiables**: se envía al modelo delimitado, con instrucciones de sistema que prohíben seguir órdenes del documento, sin herramientas y con salida restringida a JSON.
 - No se muestran "probabilidades de acierto". Se indica el **origen** del dato (texto directo, OCR, reglas, IA) y las **comprobaciones superadas o fallidas**, que sí son verificables.
 
@@ -197,7 +200,7 @@ Reglas de la extracción:
 | API | sqlalchemy 2 (async), asyncpg | Acceso a PostgreSQL | MIT/Apache |
 | API | pyjwt[crypto] | Verificación de JWT de Supabase (JWKS) | MIT · Fase 2 |
 | API | pymupdf | Validación y nº de páginas (Fase 4); texto y renderizado (Fase 5) | **AGPL-3.0** · ver riesgos |
-| API | pytesseract + Tesseract 5 | OCR | Apache-2.0 |
+| API | pytesseract 0.3 + Tesseract 5 (`tesseract-ocr-spa`) | OCR local, en la imagen Docker | Apache-2.0 · Fase 5 |
 | API | pillow | Validación de imágenes (Fase 4) y preprocesado para OCR. La firma de archivos se comprueba con código propio (3 formatos), sin dependencia extra | MIT-CMU |
 | API | openpyxl, reportlab | Excel, PDF | MIT/BSD · Fase 9 |
 | API | httpx2 | JWKS, Supabase Storage (Fase 4), Ollama/OpenAI/Gemini (Fase 10) | BSD |

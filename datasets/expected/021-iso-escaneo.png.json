@@ -1,0 +1,23 @@
+{
+  "invoice_number": "INV-0147",
+  "issue_date": "2026-07-20",
+  "due_date": "2026-09-18",
+  "supplier_name": "Papelería Prueba Levante S.L.",
+  "supplier_tax_id": "A44888873",
+  "supplier_iban": null,
+  "customer_name": "Talleres Ficticia Mediterráneo S.L.",
+  "customer_tax_id": "B31144249",
+  "subtotal": "715.00",
+  "tax_total": "28.60",
+  "total": "743.60",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "4.00",
+      "base": null,
+      "amount": "28.60"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "invoice_number": "F-2026-035",
+  "issue_date": "2026-07-24",
+  "due_date": null,
+  "supplier_name": "Carlos Prueba Ejemplo",
+  "supplier_tax_id": "96657987G",
+  "supplier_iban": "ES2152477647258771884133",
+  "customer_name": "Talleres Demo Levante S.A.",
+  "customer_tax_id": "B89424394",
+  "subtotal": "767.80",
+  "tax_total": "161.24",
+  "withholding_total": "53.75",
+  "total": "875.29",
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "161.24"
+    },
+    {
+      "kind": "irpf",
+      "rate": "7.00",
+      "base": null,
+      "amount": "53.75"
+    }
+  ]
+}

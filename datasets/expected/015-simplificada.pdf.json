@@ -1,0 +1,23 @@
+{
+  "invoice_number": "T000107",
+  "issue_date": "2026-06-28",
+  "due_date": null,
+  "supplier_name": "Reformas Prueba Sur S.L.U.",
+  "supplier_tax_id": "B39307822",
+  "supplier_iban": null,
+  "customer_name": null,
+  "customer_tax_id": null,
+  "subtotal": null,
+  "tax_total": "187.20",
+  "total": "2059.20",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": null,
+      "amount": "187.20"
+    }
+  ]
+}

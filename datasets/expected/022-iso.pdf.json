@@ -1,0 +1,23 @@
+{
+  "invoice_number": "INV-0155",
+  "issue_date": "2026-10-07",
+  "due_date": "2026-12-06",
+  "supplier_name": "Talleres Modelo Norte S.A.",
+  "supplier_tax_id": "A09759176",
+  "supplier_iban": null,
+  "customer_name": "Consultoría Prueba Norte S.L.",
+  "customer_tax_id": "B84433580",
+  "subtotal": "1845.00",
+  "tax_total": "387.45",
+  "total": "2232.45",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "21.00",
+      "base": null,
+      "amount": "387.45"
+    }
+  ]
+}

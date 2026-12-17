@@ -1,0 +1,29 @@
+{
+  "invoice_number": "143/26",
+  "issue_date": "2026-06-23",
+  "due_date": "2026-08-22",
+  "supplier_name": "Suministros Modelo Sur S.L.",
+  "supplier_tax_id": "B40415523",
+  "supplier_iban": null,
+  "customer_name": "Javier Ejemplo Ficticio",
+  "customer_tax_id": "75576576W",
+  "subtotal": "521.10",
+  "tax_total": null,
+  "total": "580.51",
+  "withholding_total": null,
+  "currency": "EUR",
+  "taxes": [
+    {
+      "kind": "iva",
+      "rate": "10.00",
+      "base": null,
+      "amount": "52.11"
+    },
+    {
+      "kind": "recargo_equivalencia",
+      "rate": "1.40",
+      "base": null,
+      "amount": "7.30"
+    }
+  ]
+}

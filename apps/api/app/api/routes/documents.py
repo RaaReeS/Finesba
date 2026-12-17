@@ -9,7 +9,7 @@ from fastapi import APIRouter, Header, Query, Request, status
 from app.api.deps import CurrentUser, SettingsDep, Storage, UserSession
 from app.core.errors import AppError
 from app.domain.files import FileTooLargeError
-from app.schemas.documents import DocumentPage, DocumentUploaded, SignedUrlOut
+from app.schemas.documents import DocumentOut, DocumentPage, DocumentUploaded, SignedUrlOut
 from app.services import documents
 
 router = APIRouter(prefix="/v1/documents", tags=["documentos"])
@@ -105,3 +105,14 @@ async def delete_document(
     document_id: uuid.UUID, user: CurrentUser, session: UserSession, storage: Storage
 ) -> None:
     await documents.delete_document(session, storage, user, document_id)
+
+
+@router.post(
+    "/{document_id}/reprocess",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Volver a procesar un documento",
+)
+async def reprocess_document(
+    document_id: uuid.UUID, user: CurrentUser, session: UserSession
+) -> DocumentOut:
+    return await documents.reprocess_document(session, user, document_id)
