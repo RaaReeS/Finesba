@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API · lint, tipos y tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: mypy app tests
+      - run: pytest -q
+
+  web:
+    name: Web · lint, tipos, build y E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        working-directory: apps/web
+        run: pnpm install --frozen-lockfile
+      - name: Lint, formato y tipos
+        working-directory: apps/web
+        run: pnpm lint && pnpm format:check && pnpm typecheck
+      - name: Build
+        working-directory: apps/web
+        run: pnpm build
+      - name: Arrancar API para E2E
+        working-directory: apps/api
+        run: |
+          pip install -e .
+          uvicorn app.main:app --port 8000 &
+          timeout 30 bash -c 'until curl -sf http://localhost:8000/health/live; do sleep 1; done'
+      - name: Playwright
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium && pnpm test:e2e
