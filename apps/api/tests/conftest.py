@@ -10,7 +10,12 @@ from app.main import create_app
 
 def make_settings(**overrides: object) -> Settings:
     """Configuración aislada: ignora el .env local para que los tests sean reproducibles."""
-    base: dict[str, object] = {"environment": "test", "database_url": None, "_env_file": None}
+    base: dict[str, object] = {
+        "environment": "test",
+        "database_url": None,
+        "supabase_url": None,
+        "_env_file": None,
+    }
     base.update(overrides)
     return Settings(**base)  # type: ignore[arg-type]
 

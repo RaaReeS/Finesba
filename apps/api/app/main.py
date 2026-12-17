@@ -10,11 +10,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import health
+from app.api.routes import health, me
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
 
 
@@ -41,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = db
+    app.state.token_verifier = build_token_verifier(settings)
 
     app.add_middleware(
         CORSMiddleware,
@@ -55,7 +57,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(me.router)
     return app
+
+
+def build_token_verifier(settings: Settings) -> TokenVerifier | None:
+    if settings.jwks_url is None or settings.jwt_issuer is None:
+        return None
+    jwks = JwksCache(settings.jwks_url, ttl_seconds=settings.jwks_cache_seconds)
+    return TokenVerifier(jwks, issuer=settings.jwt_issuer, audience=settings.supabase_jwt_audience)
 
 
 app = create_app()

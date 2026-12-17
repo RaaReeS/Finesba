@@ -34,5 +34,17 @@ def test_production_rejects_wildcard_cors() -> None:
         make_settings(
             environment="production",
             database_url="postgresql://u:p@db/x",
+            supabase_url="https://x.supabase.co",
             cors_origins="*",
         )
+
+
+def test_production_requires_supabase() -> None:
+    with pytest.raises(ValidationError, match="SUPABASE_URL"):
+        make_settings(environment="production", database_url="postgresql://u:p@db/x")
+
+
+def test_jwt_issuer_derived_from_supabase_url() -> None:
+    settings = make_settings(supabase_url="http://127.0.0.1:55321")
+    assert settings.jwt_issuer == "http://127.0.0.1:55321/auth/v1"
+    assert settings.jwks_url == "http://127.0.0.1:55321/auth/v1/.well-known/jwks.json"

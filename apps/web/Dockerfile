@@ -11,9 +11,8 @@ WORKDIR /app
 RUN corepack enable
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Las variables NEXT_PUBLIC_* se incrustan en el bundle durante la compilación.
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+# No hay variables NEXT_PUBLIC_*: toda la configuración se lee en tiempo de ejecución,
+# así la misma imagen sirve para cualquier entorno.
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_OUTPUT_STANDALONE=1
 RUN pnpm build
 

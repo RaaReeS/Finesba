@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
 import { fetchApiReadiness } from "@/lib/api/health";
 
 /**
@@ -14,7 +16,15 @@ export default function Home() {
       <header className="border-b">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <Logo />
-          <ThemeToggle />
+          <nav aria-label="Cuenta" className="flex items-center gap-2">
+            <ThemeToggle />
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/iniciar-sesion">Iniciar sesión</Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href="/registro">Crear cuenta</Link>
+            </Button>
+          </nav>
         </div>
       </header>
 

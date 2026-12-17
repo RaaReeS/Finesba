@@ -1,0 +1,85 @@
+"""Modelos ORM que reflejan el esquema definido en supabase/migrations.
+
+Las migraciones SQL son la única fuente de verdad: estos modelos no crean
+tablas, solo describen las columnas que la API usa. Un test de integración
+comprueba que coinciden con la base de datos real.
+"""
+
+import uuid
+from datetime import datetime
+from typing import Any, ClassVar
+
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, func
+from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+ORG_ROLES = ("owner", "admin", "member", "viewer")
+
+
+class Base(DeclarativeBase):
+    type_annotation_map: ClassVar[dict[Any, Any]] = {
+        uuid.UUID: UUID(as_uuid=True),
+        datetime: DateTime(timezone=True),
+        dict[str, Any]: JSONB,
+    }
+
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Organization(TimestampMixin, Base):
+    __tablename__ = "organizations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    name: Mapped[str] = mapped_column(String(200))
+    tax_id: Mapped[str | None] = mapped_column(String(20))
+    is_personal: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    is_demo: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    created_by: Mapped[uuid.UUID | None]
+
+
+class OrganizationMember(TimestampMixin, Base):
+    __tablename__ = "organization_members"
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    role: Mapped[str] = mapped_column(ENUM(*ORG_ROLES, name="org_role", create_type=False))
+
+
+class Profile(TimestampMixin, Base):
+    __tablename__ = "profiles"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    full_name: Mapped[str | None] = mapped_column(String(120))
+    default_organization_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("organizations.id", ondelete="SET NULL")
+    )
+
+
+class UserSettings(TimestampMixin, Base):
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    theme: Mapped[str] = mapped_column(String, server_default="system")
+    locale: Mapped[str] = mapped_column(String, server_default="es-ES")
+    currency: Mapped[str] = mapped_column(String(3), server_default="EUR")
+    email_notifications: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    ai_provider: Mapped[str] = mapped_column(String, server_default="rules")
+    external_ai_consent_at: Mapped[datetime | None]
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    organization_id: Mapped[uuid.UUID | None]
+    actor_id: Mapped[uuid.UUID | None]
+    action: Mapped[str] = mapped_column(Text)
+    entity_type: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[uuid.UUID | None]
+    changes: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

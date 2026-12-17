@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 1 (diciembre de 2026).
+> Última revisión: Fase 2 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 
@@ -47,7 +47,9 @@ flowchart LR
 | **Esquema como SQL versionado** en `supabase/migrations` (no Alembic). | Las políticas RLS, *triggers* y funciones son SQL nativo; mantener dos fuentes de verdad causa desincronización. SQLAlchemy solo *lee* el esquema. |
 | **Importes en `NUMERIC(14,2)` y `Decimal` en Python.** La IA nunca calcula. | `float` produce errores de redondeo (0,1 + 0,2 ≠ 0,3). Los cálculos fiscales deben ser deterministas y auditables. |
 | **Proveedor de IA intercambiable** detrás de una interfaz (`InvoiceExtractor`). Por defecto: reglas + expresiones regulares (gratis, local). | Requisito de funcionar sin pagar. Cambiar de proveedor = una variable de entorno. |
-| **Estado de procesamiento y estado de pago separados.** | Son ciclos de vida independientes (una factura validada puede estar pendiente, pagada o vencida). |
+| **Estado de procesamiento y estado de pago separados.** "Vencida" no se almacena: se deriva de `due_date` en la vista `invoice_payment_view`. | Son ciclos de vida independientes. Un estado "vencida" guardado quedaría desactualizado sin un proceso diario. |
+| **La verificación de JWT usa las claves públicas (JWKS, ES256)**, no un secreto compartido. | La API no necesita ningún secreto para autenticar; con la clave pública solo se puede verificar, no firmar. |
+| **Cookies de sesión `httpOnly`** y ningún cliente de Supabase en el navegador. | Un XSS no podría leer los tokens. Todo pasa por Server Actions y el servidor de Next.js. |
 
 ### Sustituciones respecto a la propuesta original
 
@@ -246,7 +248,6 @@ No se contratará ni activará ningún servicio de pago. Antes de la Fase 10 se 
 | Archivos maliciosos (PDF con JavaScript, bombas de descompresión, imágenes gigantes) | Alto | Validación de *magic bytes*, límites de tamaño, páginas y píxeles (`Image.MAX_IMAGE_PIXELS`), procesamiento en worker con tiempo máximo, nunca se ejecuta contenido |
 | RGPD: las facturas contienen datos personales | Alto | Almacenamiento privado, URLs firmadas de corta duración, borrado de cuenta en cascada, sin envío a terceros sin consentimiento explícito. **No se afirma cumplimiento normativo sin evaluación específica.** |
 | Supabase gratuito en la nube se pausa por inactividad | Bajo (portfolio) | Documentado; el modo demo funciona también en local |
-| Docker no estaba arrancado durante la Fase 1 | Bajo | Los Dockerfiles se validarán cuando Docker Desktop esté activo (Fase 2 lo necesita para Supabase local) |
 
 ## 9. Criterios de aceptación del MVP (Fases 1-8)
 

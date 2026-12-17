@@ -11,7 +11,10 @@ services:
     env_file: .env
     environment:
       # Dentro del contenedor, "localhost" es el propio contenedor: apuntamos al host.
-      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://postgres:postgres@host.docker.internal:54322/postgres}
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:55322/postgres
+      SUPABASE_URL: http://host.docker.internal:55321
+      # Los tokens los emite Supabase con su URL pública, no con la interna.
+      SUPABASE_JWT_ISSUER: http://127.0.0.1:55321/auth/v1
     ports:
       - "8000:8000"
     extra_hosts:
@@ -19,15 +22,16 @@ services:
     restart: unless-stopped
 
   web:
-    build:
-      context: ./apps/web
-      args:
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-http://127.0.0.1:54321}
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:-}
+    build: ./apps/web
     environment:
       API_INTERNAL_URL: http://api:8000
+      SUPABASE_URL: http://host.docker.internal:55321
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Define SUPABASE_PUBLISHABLE_KEY en .env}
+      SITE_URL: http://localhost:3000
     ports:
       - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       api:
         condition: service_healthy

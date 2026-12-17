@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  api:
-    name: API · lint, tipos y tests
+  api-static:
+    name: API · lint, tipos y tests unitarios
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -25,13 +25,24 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: mypy app tests
-      - run: pytest -q
+      - run: pytest -q -m "not integration"
 
-  web:
-    name: Web · lint, tipos, build y E2E
+  full-stack:
+    name: Supabase + integración + E2E
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Arrancar Supabase local
+        run: |
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+          supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SECRET_KEY)=' | sed 's/^/SUPABASE_/; s/"//g' >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: apps/web/package.json
@@ -40,24 +51,46 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Instalar dependencias
-        working-directory: apps/web
-        run: pnpm install --frozen-lockfile
-      - name: Lint, formato y tipos
-        working-directory: apps/web
-        run: pnpm lint && pnpm format:check && pnpm typecheck
-      - name: Build
-        working-directory: apps/web
-        run: pnpm build
-      - name: Arrancar API para E2E
+
+      - name: Tests de integración del API (RLS, aislamiento, cuentas)
         working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+          SUPABASE_URL: http://127.0.0.1:55321
         run: |
-          pip install -e .
+          pip install -e ".[dev]"
+          pytest -q
+
+      - name: Web · lint, formato, tipos y build
+        working-directory: apps/web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm lint && pnpm format:check && pnpm typecheck
+          pnpm build
+
+      - name: Arrancar API
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
+          SUPABASE_URL: http://127.0.0.1:55321
+        run: |
           uvicorn app.main:app --port 8000 &
-          timeout 30 bash -c 'until curl -sf http://localhost:8000/health/live; do sleep 1; done'
+          timeout 30 bash -c 'until curl -sf http://localhost:8000/health/ready; do sleep 1; done'
+
       - name: Playwright
         working-directory: apps/web
-        run: pnpm exec playwright install --with-deps chromium && pnpm test:e2e
+        env:
+          API_INTERNAL_URL: http://localhost:8000
+          SUPABASE_URL: http://127.0.0.1:55321
+          SITE_URL: http://localhost:3000
+        run: |
+          export SUPABASE_PUBLISHABLE_KEY
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/test-results
+          retention-days: 7

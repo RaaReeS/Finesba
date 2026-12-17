@@ -8,7 +8,14 @@ que lo necesita queda desactivada o la aplicación se niega a arrancar.
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
+from pydantic import (
+    Field,
+    HttpUrl,
+    PostgresDsn,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from app import __version__
@@ -39,6 +46,15 @@ class Settings(BaseSettings):
     database_pool_size: int = Field(default=5, ge=1, le=50)
     database_timeout_seconds: float = Field(default=3.0, gt=0, le=30)
 
+    # Supabase Auth. Los tokens se verifican con las claves públicas (JWKS): la
+    # API no necesita ningún secreto para autenticar usuarios.
+    supabase_url: HttpUrl | None = None
+    # Emisor esperado en los tokens. Por defecto <SUPABASE_URL>/auth/v1. Se puede
+    # fijar aparte cuando la API accede a Supabase por otra URL (p. ej. en Docker).
+    supabase_jwt_issuer: str | None = None
+    supabase_jwt_audience: str = "authenticated"
+    jwks_cache_seconds: int = Field(default=600, ge=30, le=86400)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -60,6 +76,8 @@ class Settings(BaseSettings):
         if self.environment == "production":
             if self.database_url is None:
                 raise ValueError("DATABASE_URL es obligatoria en producción")
+            if self.supabase_url is None:
+                raise ValueError("SUPABASE_URL es obligatoria en producción")
             if any(origin == "*" for origin in self.cors_origins):
                 raise ValueError("CORS_ORIGINS no puede ser '*' en producción")
         return self
@@ -74,6 +92,20 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+asyncpg://" + url.removeprefix(prefix)
         return url
+
+    @property
+    def jwks_url(self) -> str | None:
+        if self.supabase_url is None:
+            return None
+        return f"{str(self.supabase_url).rstrip('/')}/auth/v1/.well-known/jwks.json"
+
+    @property
+    def jwt_issuer(self) -> str | None:
+        if self.supabase_jwt_issuer:
+            return self.supabase_jwt_issuer
+        if self.supabase_url is None:
+            return None
+        return f"{str(self.supabase_url).rstrip('/')}/auth/v1"
 
     @property
     def is_production(self) -> bool:

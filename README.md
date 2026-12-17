@@ -4,7 +4,7 @@
 
 Finesba es una aplicación web SaaS que extrae, valida y analiza facturas mediante OCR e inteligencia artificial. Está pensada para autónomos, pequeñas empresas y departamentos administrativos en España: interfaz en español, importes en euros y validaciones fiscales españolas (NIF/CIF, IVA, IRPF).
 
-> **Estado:** en desarrollo. Fase 1 de 13 terminada (arquitectura y entorno). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
+> **Estado:** en desarrollo. Fases 1 y 2 de 13 terminadas (entorno, base de datos y autenticación). Consulta [Estado del proyecto](#estado-del-proyecto) para ver qué funciona de verdad hoy.
 
 ## Problema que resuelve
 
@@ -55,31 +55,43 @@ El navegador solo usa Supabase para la sesión; todos los datos pasan por la API
 ## Instalación y ejecución en local
 
 ```bash
-# 1. Variables de entorno
-cp .env.example .env
-cp .env.example apps/web/.env.local
+# 1. Supabase local (PostgreSQL, Auth, Storage y Mailpit en Docker)
+npx supabase start              # aplica las migraciones y el seed la primera vez
+npx supabase status             # muestra las claves locales (PUBLISHABLE_KEY, SECRET_KEY)
 
-# 2. API
+# 2. Variables de entorno: copia .env.example y rellena las claves anteriores
+#    - sección API -> apps/api/.env  (y .env en la raíz para docker compose)
+#    - sección Web -> apps/web/.env.local
+
+# 3. API
 cd apps/api
 python -m venv .venv
 .venv/Scripts/activate          # Windows  (Linux/macOS: source .venv/bin/activate)
 pip install -e ".[dev]"
 uvicorn app.main:app --reload --port 8000
 
-# 3. Frontend (en otra terminal)
+# 4. Frontend (en otra terminal)
 cd apps/web
 pnpm install
 pnpm dev                        # http://localhost:3000
 ```
 
-La API funciona sin base de datos en desarrollo (el estado de PostgreSQL aparece como «Desactivado»). A partir de la Fase 2:
+| Servicio local | URL |
+|---|---|
+| Aplicación | http://localhost:3000 |
+| API (Swagger) | http://localhost:8000/docs |
+| Supabase Studio (explorar la BD) | http://127.0.0.1:55323 |
+| Mailpit (correos de verificación y recuperación) | http://127.0.0.1:55324 |
+
+Los puertos de Supabase usan la serie 553xx (y no la 543xx por defecto) para convivir con otros proyectos Supabase locales.
+
+Comandos útiles de base de datos:
 
 ```bash
-npx supabase start              # levanta PostgreSQL, Auth, Storage y Mailpit en Docker
-npx supabase status             # muestra URLs y claves locales para el .env
+npx supabase db reset           # recrea la BD desde las migraciones + seed (borra los datos locales)
+npx supabase migration new <nombre>   # nueva migración SQL en supabase/migrations
+npx supabase db lint            # linter de funciones y políticas
 ```
-
-Correos de verificación en local: Mailpit en http://127.0.0.1:54324.
 
 ### Con Docker
 
@@ -87,20 +99,24 @@ Correos de verificación en local: Mailpit en http://127.0.0.1:54324.
 docker compose up --build       # API en :8000 y web en :3000
 ```
 
-La base de datos la sigue proporcionando `npx supabase start`; los contenedores se conectan a ella mediante `host.docker.internal`.
+La base de datos la sigue proporcionando `npx supabase start`; los contenedores se conectan a ella mediante `host.docker.internal`. Requiere `SUPABASE_PUBLISHABLE_KEY` en el `.env` de la raíz.
 
 ## Variables de entorno
 
-Ver [.env.example](.env.example). Resumen:
+Ver [.env.example](.env.example). Ninguna variable lleva el prefijo `NEXT_PUBLIC_`: el navegador nunca habla con Supabase ni con el API directamente, así que nada de configuración se incrusta en el JavaScript público.
 
 | Variable | Dónde | Descripción |
 |---|---|---|
-| `ENVIRONMENT` | API | `development`, `test` o `production` (en producción exige `DATABASE_URL` y prohíbe CORS `*`) |
+| `ENVIRONMENT` | API | `development`, `test` o `production` (en producción exige `DATABASE_URL`, `SUPABASE_URL` y prohíbe CORS `*`) |
 | `LOG_LEVEL` | API | Nivel de log (JSON estructurado) |
 | `CORS_ORIGINS` | API | Orígenes permitidos, separados por comas |
-| `DATABASE_URL` | API | Conexión a PostgreSQL; opcional en desarrollo |
-| `API_INTERNAL_URL` | Web (servidor) | URL del API vista por Next.js; nunca llega al navegador |
-| `NEXT_PUBLIC_SUPABASE_URL` / `_PUBLISHABLE_KEY` | Web | Valores públicos de Supabase (Fase 2) |
+| `DATABASE_URL` | API | Conexión a PostgreSQL |
+| `SUPABASE_URL` | API y Web | URL de Supabase. La API descarga de ahí las claves públicas para verificar los JWT |
+| `SUPABASE_JWT_ISSUER` | API (opcional) | Emisor esperado si la API accede a Supabase por otra URL (Docker) |
+| `SUPABASE_PUBLISHABLE_KEY` | Web (y tests) | Clave publicable de Supabase |
+| `SUPABASE_SECRET_KEY` | Solo tests | Crea y borra usuarios de prueba. Nunca la usa la aplicación |
+| `API_INTERNAL_URL` | Web | URL del API vista por el servidor de Next.js |
+| `SITE_URL` | Web | URL pública del frontend (enlaces de los correos y redirecciones) |
 
 ## API
 
@@ -109,44 +125,65 @@ Con la API en marcha y `ENVIRONMENT` distinto de `production`:
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
 
-Endpoints actuales:
+| Método | Ruta | Auth | Descripción |
+|---|---|---|---|
+| GET | `/health/live` | No | El proceso está vivo |
+| GET | `/health/ready` | No | Estado de dependencias (PostgreSQL). 503 si alguna falla |
+| GET | `/v1/me` | Sí | Perfil, preferencias y organizaciones del usuario |
+| PATCH | `/v1/me/profile` | Sí | Actualiza el nombre |
+| PATCH | `/v1/me/settings` | Sí | Actualiza preferencias (tema, notificaciones) |
+| DELETE | `/v1/me` | Sí | Elimina la cuenta y sus datos. Cuerpo: `{"confirmation": "ELIMINAR"}` |
 
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/health/live` | El proceso está vivo |
-| GET | `/health/ready` | Estado de dependencias (PostgreSQL). Devuelve 503 si alguna falla |
+Autenticación: cabecera `Authorization: Bearer <access_token de Supabase>`. Todos los errores siguen el formato `{"error": {"code", "message", "request_id", "details?"}}` y toda respuesta incluye `X-Request-ID` y cabeceras de seguridad.
 
-Todos los errores siguen el formato `{"error": {"code", "message", "request_id", "details?"}}` y toda respuesta incluye `X-Request-ID` y cabeceras de seguridad.
+## Base de datos
+
+El esquema completo (15 entidades, con el diagrama entidad-relación) está en [docs/ANALISIS.md](docs/ANALISIS.md#3-modelo-de-base-de-datos) y las migraciones en [supabase/migrations](supabase/migrations). Puntos clave:
+
+- Importes en `NUMERIC(14,2)`, porcentajes en `NUMERIC(5,2)`; nunca `float`.
+- Toda tabla de negocio lleva `organization_id`, protegido con claves foráneas compuestas para que un registro hijo no pueda pertenecer a otra organización que su padre.
+- Row Level Security en todas las tablas; la API ejecuta las consultas con la identidad del usuario, así que RLS también se aplica a sus peticiones.
+- Al registrarse se crean automáticamente perfil, preferencias y una organización personal (trigger en `auth.users`).
 
 ## Pruebas
 
 ```bash
-# API
+# API (Supabase local en marcha; las claves se leen de apps/api/.env)
 cd apps/api
-pytest -q                       # tests unitarios e integración
+pytest -q                       # unitarios + integración (los de integración se omiten si no hay Supabase)
+pytest -q -m "not integration"  # solo unitarios
 ruff check . && ruff format --check . && mypy app tests
 
 # Web
 cd apps/web
 pnpm lint && pnpm format:check && pnpm typecheck && pnpm build
 pnpm exec playwright install chromium   # solo la primera vez
-pnpm test:e2e                   # requiere la API en marcha en :8000
+pnpm test:e2e                   # requiere la API en :8000 y Supabase local (lee los correos en Mailpit)
 ```
+
+| Suite | Tests | Qué cubre |
+|---|---|---|
+| API unitarios | 34 | Configuración, errores, cabeceras, CORS, verificación de JWT (firma, caducidad, emisor, audiencia, rol, confusión de algoritmos, `alg: none`) |
+| API integración | 19 | Alta automática de cuenta, endpoints de cuenta, aislamiento RLS entre usuarios, escalada de privilegios, rol viewer, auditoría inmutable, rol anónimo, borrado de cuenta, coherencia ORM-esquema |
+| E2E (Playwright) | 13 | Registro con verificación real de correo, login/logout, correo sin confirmar, validaciones, redirección abierta, recuperación de contraseña, enlace manipulado, cookies httpOnly, perfil, cambio de contraseña y eliminación de cuenta |
 
 ## Estado del proyecto
 
 | Fase | Estado |
 |---|---|
 | 1 · Arquitectura, repositorio y entorno | Terminada |
-| 2 · Base de datos y autenticación | Pendiente |
-| 3 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
+| 2 · Base de datos y autenticación | Terminada |
+| 3 · Interfaz principal y navegación | Pendiente |
+| 4 – 13 | Pendientes (ver [plan](docs/ANALISIS.md#6-plan-de-implementación)) |
 
-**Funciona hoy:** API con configuración validada, errores centralizados, logging JSON, cabeceras de seguridad, trazabilidad por petición y comprobaciones de salud; frontend con tema propio claro/oscuro que consulta el estado real del API.
+**Funciona hoy:** registro con verificación de correo, inicio y cierre de sesión, recuperación y cambio de contraseña, perfil, preferencia de tema, eliminación de cuenta, rutas protegidas, base de datos completa con RLS y aislamiento entre usuarios probado. Explicación del código en [docs/fase-02-autenticacion.md](docs/fase-02-autenticacion.md).
 
 ## Limitaciones actuales
 
-- Aún no hay autenticación, base de datos ni procesamiento de facturas (Fases 2-5).
-- Las imágenes Docker están definidas pero no se han construido todavía en este equipo (Docker Desktop no estaba en ejecución).
+- Todavía no se pueden subir ni procesar facturas (Fases 4-5); el panel muestra un estado vacío.
+- La eliminación de cuenta aún no borra archivos de Storage porque todavía no se suben archivos; se añadirá en la Fase 4 (la función SQL ya devuelve las organizaciones eliminadas para ello).
+- La preferencia de tema guardada en la cuenta se aplica al elegirla, pero aún no se restaura automáticamente al iniciar sesión en otro navegador.
+- Los clientes de correo que «previsualizan» enlaces podrían consumir el enlace de un solo uso antes que el usuario; en ese caso hay que solicitar uno nuevo.
 - PyMuPDF tiene licencia AGPL-3.0: ver [riesgos](docs/ANALISIS.md#8-riesgos-y-limitaciones) antes de comercializar.
 
 ## Despliegue
