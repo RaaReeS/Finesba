@@ -1,8 +1,8 @@
 """Asistente de preguntas sobre las facturas (Fase 11)."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
-from app.api.deps import CurrentUser, SettingsDep, UserSession
+from app.api.deps import CurrentUser, SettingsDep, UserSession, rate_limit
 from app.extraction.llm.providers import LlmFactory
 from app.schemas.assistant import AssistantAnswerOut, AssistantQuestion
 from app.services import assistant
@@ -15,7 +15,12 @@ def _llm(request: Request) -> LlmFactory | None:
     return factory
 
 
-@router.post("/ask", response_model=AssistantAnswerOut, summary="Preguntar al asistente")
+@router.post(
+    "/ask",
+    response_model=AssistantAnswerOut,
+    summary="Preguntar al asistente",
+    dependencies=[Depends(rate_limit("assistant"))],
+)
 async def ask(
     data: AssistantQuestion,
     request: Request,

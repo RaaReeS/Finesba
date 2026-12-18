@@ -1,6 +1,6 @@
 """Dependencias compartidas por los endpoints (inyección de dependencias de FastAPI)."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.rate_limit import RateLimiter
 from app.core.security import AuthNotConfiguredError, AuthUser, InvalidTokenError, TokenVerifier
 from app.db.session import Database
 from app.storage.client import StorageClient, StorageUnavailableError
@@ -38,7 +39,23 @@ async def get_current_user(
         raise AuthNotConfiguredError()
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise InvalidTokenError("Debes iniciar sesión para continuar.")
-    return await verifier.verify(credentials.credentials)
+    user = await verifier.verify(credentials.credentials)
+    _limiter(request).hit("api", user.id)
+    return user
+
+
+def _limiter(request: Request) -> RateLimiter:
+    limiter: RateLimiter = request.app.state.rate_limiter
+    return limiter
+
+
+def rate_limit(category: str) -> Callable[..., Awaitable[None]]:
+    """Dependencia: consume además una ficha de una categoría costosa."""
+
+    async def check(request: Request, user: Annotated[AuthUser, Depends(get_current_user)]) -> None:
+        _limiter(request).hit(category, user.id)
+
+    return check
 
 
 CurrentUser = Annotated[AuthUser, Depends(get_current_user)]

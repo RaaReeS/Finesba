@@ -24,7 +24,8 @@ from app.api.routes import (
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import RequestContextMiddleware
+from app.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from app.core.rate_limit import RateLimiter
 from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
 from app.extraction.llm.providers import build_client
@@ -66,6 +67,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.storage = None  # se crea en el arranque (lifespan)
     app.state.llm = None  # también; las pruebas lo sustituyen por un modelo simulado
     app.state.page_cache = PageCache()
+    app.state.rate_limiter = RateLimiter(
+        {
+            "api": settings.rate_limit_per_minute,
+            "upload": settings.rate_limit_uploads_per_minute,
+            "export": settings.rate_limit_exports_per_minute,
+            "assistant": settings.rate_limit_assistant_per_minute,
+        },
+        enabled=settings.rate_limit_enabled,
+    )
     app.state.token_verifier = build_token_verifier(settings)
 
     app.add_middleware(
@@ -77,6 +87,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         expose_headers=["X-Request-ID"],
     )
     # Se añade el último para ser el más externo: envuelve también las respuestas de CORS.
+    app.add_middleware(
+        BodySizeLimitMiddleware,
+        max_bytes=settings.max_json_body_bytes,
+        exempt={("POST", "/v1/documents")},
+    )
     app.add_middleware(RequestContextMiddleware, enable_hsts=settings.is_production)
 
     register_error_handlers(app)

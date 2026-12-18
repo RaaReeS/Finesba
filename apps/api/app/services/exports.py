@@ -1,5 +1,6 @@
 """Exportación de facturas: consulta con filtros, auditoría y generación del archivo."""
 
+import asyncio
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -208,7 +209,9 @@ async def export_invoices(
         filters=await _describe(session, org_id, f),
         invoices=invoices,
     )
-    content = render(fmt, meta)
+    # Generar un Excel o PDF grande cuesta segundos de CPU: en un hilo, para no
+    # bloquear el bucle de eventos (y con él al resto de peticiones del API).
+    content = await asyncio.to_thread(render, fmt, meta)
 
     # Quién exportó qué y cuándo (los datos salen de la aplicación).
     audit.record(

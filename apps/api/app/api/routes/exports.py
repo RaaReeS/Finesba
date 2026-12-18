@@ -4,9 +4,9 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 
-from app.api.deps import CurrentUser, UserSession
+from app.api.deps import CurrentUser, UserSession, rate_limit
 from app.exports.formats import MEDIA_TYPES, ExportFormat
 from app.schemas.documents import InvoiceStatus
 from app.schemas.management import PaymentFilter
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/v1", tags=["exports"])
 @router.get(
     "/exports/invoices",
     summary="Exportar facturas",
+    dependencies=[Depends(rate_limit("export"))],
     response_class=Response,
     responses={200: {"content": {media: {} for media in MEDIA_TYPES.values()}}},
 )

@@ -28,6 +28,8 @@ class AppError(Exception):
     status_code: int = status.HTTP_400_BAD_REQUEST
     code: str = "bad_request"
     message: str = "La petición no es válida."
+    # Cabeceras extra de la respuesta (p. ej. Retry-After en un 429).
+    headers: dict[str, str] | None = None
 
     def __init__(self, message: str | None = None, *, details: list[dict[str, Any]] | None = None):
         self.message = message or self.message
@@ -88,7 +90,9 @@ def error_body(
 async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
     exc = cast(AppError, exc)  # Starlette solo invoca este handler para AppError
     return JSONResponse(
-        status_code=exc.status_code, content=error_body(exc.code, exc.message, exc.details)
+        status_code=exc.status_code,
+        content=error_body(exc.code, exc.message, exc.details),
+        headers=exc.headers,
     )
 
 

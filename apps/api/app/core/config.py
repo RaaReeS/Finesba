@@ -71,6 +71,16 @@ class Settings(BaseSettings):
     max_pdf_pages: int = Field(default=50, ge=1, le=500)
     max_image_pixels: int = Field(default=40_000_000, ge=1_000_000, le=200_000_000)
 
+    # Endurecimiento (Fase 12). Límite de peticiones por usuario y minuto (en
+    # memoria, por proceso) y tamaño máximo de un cuerpo JSON (las subidas de
+    # archivos tienen su propio límite, max_upload_bytes).
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = Field(default=600, ge=10, le=100_000)
+    rate_limit_uploads_per_minute: int = Field(default=60, ge=1, le=10_000)
+    rate_limit_exports_per_minute: int = Field(default=20, ge=1, le=10_000)
+    rate_limit_assistant_per_minute: int = Field(default=30, ge=1, le=10_000)
+    max_json_body_bytes: int = Field(default=1024 * 1024, ge=16 * 1024, le=10 * 1024 * 1024)
+
     # Procesamiento (worker): OCR local con Tesseract y extracción por reglas.
     ocr_language: str = "spa"
     ocr_max_pages: int = Field(default=10, ge=1, le=50)

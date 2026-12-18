@@ -4,9 +4,9 @@ import uuid
 from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Header, Path, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response, status
 
-from app.api.deps import CurrentUser, SettingsDep, Storage, UserSession
+from app.api.deps import CurrentUser, SettingsDep, Storage, UserSession, rate_limit
 from app.core.errors import AppError
 from app.domain.files import FileTooLargeError
 from app.schemas.documents import DocumentOut, DocumentPage, DocumentUploaded, SignedUrlOut
@@ -50,6 +50,7 @@ async def _read_body(request: Request, max_bytes: int) -> bytes:
     status_code=status.HTTP_201_CREATED,
     response_model=DocumentUploaded,
     summary="Subir un documento",
+    dependencies=[Depends(rate_limit("upload"))],
     description=(
         "El cuerpo de la petición es el archivo en binario (PDF, JPEG o PNG). "
         "El nombre original va en la cabecera `X-Filename`, codificado como URL. "
@@ -111,6 +112,7 @@ async def delete_document(
     "/{document_id}/reprocess",
     status_code=status.HTTP_202_ACCEPTED,
     summary="Volver a procesar un documento",
+    dependencies=[Depends(rate_limit("upload"))],
 )
 async def reprocess_document(
     document_id: uuid.UUID, user: CurrentUser, session: UserSession
