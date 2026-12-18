@@ -25,9 +25,12 @@ export function ThemeToggle({ persist = false }: { persist?: boolean }) {
       variant="ghost"
       size="icon"
       onClick={toggle}
-      aria-label={isDark ? "Activar modo claro" : "Activar modo oscuro"}
+      // Etiqueta fija: en el servidor no se conoce el tema guardado en el navegador, y
+      // una etiqueta que dependiera de él no coincidiría al hidratar.
+      aria-label="Cambiar entre modo claro y oscuro"
+      title="Cambiar entre modo claro y oscuro"
     >
-      {/* Ambos iconos se renderizan; CSS decide cuál se ve para evitar desajustes de hidratación */}
+      {/* Por lo mismo, se renderizan ambos iconos y CSS decide cuál se ve */}
       <Sun className="hidden size-4 dark:block" aria-hidden="true" />
       <Moon className="size-4 dark:hidden" aria-hidden="true" />
     </Button>

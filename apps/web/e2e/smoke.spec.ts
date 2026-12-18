@@ -21,7 +21,7 @@ test.describe("Humo", () => {
 
   test("permite alternar el modo oscuro con teclado", async ({ page }) => {
     await page.goto("/");
-    const toggle = page.getByRole("button", { name: /Activar modo (oscuro|claro)/ });
+    const toggle = page.getByRole("button", { name: "Cambiar entre modo claro y oscuro" });
     await toggle.focus();
     const wasDark = await page.locator("html").evaluate((el) => el.classList.contains("dark"));
     await page.keyboard.press("Enter");

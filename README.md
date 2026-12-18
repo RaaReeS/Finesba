@@ -54,6 +54,8 @@ El navegador solo usa Supabase para la sesión; todos los datos pasan por la API
 
 ## Instalación y ejecución en local
 
+**Atajo (Windows, una vez instalado):** `.\scripts\dev.ps1` arranca Supabase (si no está), el API en el puerto 8010, el worker y la web en http://localhost:3000; Ctrl+C lo para todo. Opciones: `-ApiPort`, `-WebPort`. Para probar la demo, pulsa «Probar la demo» en la landing. Si PowerShell no deja ejecutar scripts: `powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1`.
+
 ```bash
 # 1. Supabase local (PostgreSQL, Auth, Storage y Mailpit en Docker)
 npx supabase start              # aplica las migraciones y el seed la primera vez
