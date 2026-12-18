@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 10 (diciembre de 2026).
+> Última revisión: Fase 11 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 

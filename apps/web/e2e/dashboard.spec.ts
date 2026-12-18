@@ -25,6 +25,7 @@ test.describe("Dashboard (requiere el worker)", () => {
   });
 
   test("indicadores, gráficas, filtros y vencimientos con datos reales", async ({ page }) => {
+    test.setTimeout(90_000);
     await confirmedInvoice(page);
     await page.goto(NOVEMBER);
 

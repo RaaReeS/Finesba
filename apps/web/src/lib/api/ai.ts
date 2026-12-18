@@ -25,6 +25,7 @@ export const aiSettingsSchema = z.object({
     documents_today: z.number().int(),
     daily_limit: z.number().int(),
     documents_month: z.number().int(),
+    questions_month: z.number().int(),
     cost_month_eur: z.string(),
     budget_eur: z.string(),
   }),

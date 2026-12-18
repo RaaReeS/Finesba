@@ -112,3 +112,14 @@ def parse_user_amount(raw: str) -> Decimal:
     if value >= Decimal("1e12"):
         raise ValueError("El importe es demasiado grande.")
     return round_money(-value if negative else value)
+
+
+def format_money(value: Decimal | None, currency: str = "EUR") -> str:
+    """Importe en formato español: «1.234,56 €» (otras monedas: «50,00 USD»)."""
+    if value is None:
+        return "—"
+    sign = "-" if value < 0 else ""
+    integer, decimals = f"{abs(value):.2f}".split(".")
+    groups = f"{int(integer):,}".replace(",", ".")
+    symbol = "€" if currency == "EUR" else currency
+    return f"{sign}{groups},{decimals} {symbol}"

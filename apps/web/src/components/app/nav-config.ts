@@ -3,6 +3,7 @@ import {
   Download,
   FileText,
   LayoutDashboard,
+  MessageCircleQuestion,
   type LucideIcon,
   Settings,
   Tags,
@@ -24,7 +25,10 @@ export type NavItem = {
 export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "General",
-    items: [{ title: "Panel", href: "/panel", icon: LayoutDashboard, available: true }],
+    items: [
+      { title: "Panel", href: "/panel", icon: LayoutDashboard, available: true },
+      { title: "Asistente", href: "/asistente", icon: MessageCircleQuestion, available: true },
+    ],
   },
   {
     label: "Facturas",

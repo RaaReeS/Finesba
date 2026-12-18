@@ -128,6 +128,7 @@ async def test_choosing_a_provider_requires_configuration_and_consent(
         "documents_today": 0,
         "daily_limit": 100,
         "documents_month": 0,
+        "questions_month": 0,
         "cost_month_eur": "0.0000",
         "budget_eur": "5.00",
     }

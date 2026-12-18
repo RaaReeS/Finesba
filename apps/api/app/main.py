@@ -7,16 +7,27 @@ instancias aisladas en los tests sin depender de variables de entorno globales.
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx2 as httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import catalog, dashboard, documents, exports, health, invoices, me
+from app.api.routes import (
+    assistant,
+    catalog,
+    dashboard,
+    documents,
+    exports,
+    health,
+    invoices,
+    me,
+)
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
+from app.extraction.llm.providers import build_client
 from app.pipeline.render import PageCache
 from app.storage.client import storage_from_settings
 
@@ -30,7 +41,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         db.connect()
         app.state.storage = storage_from_settings(settings)
+        # Cliente HTTP para los proveedores de IA del asistente (sin redirecciones).
+        http = httpx.AsyncClient(follow_redirects=False)
+        if app.state.llm is None:  # las pruebas pueden haber puesto uno simulado
+            app.state.llm = lambda provider: build_client(provider, settings, http)
         yield
+        await http.aclose()
         if app.state.storage is not None:
             await app.state.storage.aclose()
         await db.disconnect()
@@ -48,6 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = db
     app.state.storage = None  # se crea en el arranque (lifespan)
+    app.state.llm = None  # también; las pruebas lo sustituyen por un modelo simulado
     app.state.page_cache = PageCache()
     app.state.token_verifier = build_token_verifier(settings)
 
@@ -70,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(dashboard.router)
     app.include_router(exports.router)
     app.include_router(documents.router)
+    app.include_router(assistant.router)
     return app
 
 

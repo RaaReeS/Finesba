@@ -25,10 +25,7 @@ import asyncio
 import logging
 import time
 import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
-from datetime import time as dt_time
 from decimal import Decimal
 
 from sqlalchemy import delete, text, update
@@ -37,12 +34,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.db.models import ExtractionRecord, Invoice, InvoiceTax
 from app.db.session import Database
-from app.domain.dates import MADRID, local_today
 from app.domain.validation import InvoiceValues, TaxValues
-from app.extraction.llm.clients import LlmClient, LlmError, ProviderId
+from app.extraction.llm.clients import LlmError
 from app.extraction.llm.extractor import SYSTEM_PROMPT, extract_with_llm, merge
 from app.extraction.llm.providers import (
     AiProvider,
+    LlmFactory,
     ProviderInfo,
     catalog,
     cost_eur,
@@ -52,6 +49,7 @@ from app.extraction.rules import RulesExtractor
 from app.extraction.schema import ExtractionResult, enforce_evidence
 from app.pipeline.text import DocumentText, DocumentUnreadableError, OcrEngine, extract_text
 from app.services import audit
+from app.services.ai_usage import ai_usage
 from app.services.invoices import compute_alerts, store_alerts
 from app.storage.client import StorageClient
 
@@ -103,7 +101,6 @@ class ClaimedJob:
 
 
 # Crea el cliente de un proveedor configurado (en tests, uno simulado).
-LlmFactory = Callable[[ProviderId], LlmClient]
 
 
 @dataclass(frozen=True)
@@ -307,25 +304,12 @@ class Processor:
 
     async def _limits(self, org_id: uuid.UUID, info: ProviderInfo, prompt_chars: int) -> str | None:
         """Límites de la organización: documentos al día y gasto del mes (hora de España)."""
-        today = local_today()
-        day_start = datetime.combine(today, dt_time.min, tzinfo=MADRID)
-        month_start = datetime.combine(today.replace(day=1), dt_time.min, tzinfo=MADRID)
         async with self.db.admin_session() as session:
-            row = (
-                await session.execute(
-                    text(
-                        "select count(*) filter (where created_at >= :day) as today, "
-                        "coalesce(sum(cost_eur), 0) as spent from extraction_results "
-                        "where organization_id = :o and provider <> 'rules' "
-                        "and created_at >= :month"
-                    ),
-                    {"o": org_id, "day": day_start, "month": month_start},
-                )
-            ).one()
-        if row.today >= self.settings.ai_daily_documents:
+            usage = await ai_usage(session, org_id)
+        if usage.documents_today >= self.settings.ai_daily_documents:
             return "daily_limit"
         estimate = estimate_cost(info, prompt_chars, self.settings.ai_max_output_tokens)
-        if estimate > 0 and row.spent + estimate > self.settings.ai_monthly_budget_eur:
+        if estimate > 0 and usage.cost_month + estimate > self.settings.ai_monthly_budget_eur:
             return "budget"
         return None
 

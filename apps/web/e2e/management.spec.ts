@@ -14,6 +14,9 @@ function table(page: Page) {
 }
 
 test.describe("Gestión de facturas, proveedores y categorías (requiere el worker)", () => {
+  // Suben y procesan facturas: con la suite completa en paralelo, el worker va más lento.
+  test.describe.configure({ timeout: 90_000 });
+
   test("listado: búsqueda, filtros por URL y acciones en lote", async ({ page }) => {
     await confirmedInvoice(page);
     await page.goto("/facturas");

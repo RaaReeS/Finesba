@@ -7,20 +7,19 @@ consentimiento (`external_ai_requires_consent`).
 """
 
 import uuid
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError
 from app.core.security import AuthUser
 from app.db.models import UserSettings
-from app.domain.dates import MADRID, local_today
 from app.extraction.llm.providers import catalog
 from app.schemas.ai import AiProviderOut, AiSettingsOut, AiSettingsUpdate, AiUsageOut
 from app.services import audit
+from app.services.ai_usage import ai_usage
 from app.services.documents import _active_org
 
 CENTS4 = Decimal("0.0001")
@@ -62,25 +61,13 @@ def _providers(settings: Settings) -> list[AiProviderOut]:
 
 
 async def _usage(session: AsyncSession, user: AuthUser, settings: Settings) -> AiUsageOut:
-    org_id = await _active_org(session, user, write=False)
-    today = local_today()
-    day_start = datetime.combine(today, time.min, tzinfo=MADRID)
-    month_start = datetime.combine(today.replace(day=1), time.min, tzinfo=MADRID)
-    row = (
-        await session.execute(
-            text(
-                "select count(*) filter (where created_at >= :day) as today, count(*) as month, "
-                "coalesce(sum(cost_eur), 0) as spent from extraction_results "
-                "where organization_id = :o and provider <> 'rules' and created_at >= :month"
-            ),
-            {"o": org_id, "day": day_start, "month": month_start},
-        )
-    ).one()
+    usage = await ai_usage(session, await _active_org(session, user, write=False))
     return AiUsageOut(
-        documents_today=row.today,
+        documents_today=usage.documents_today,
         daily_limit=settings.ai_daily_documents,
-        documents_month=row.month,
-        cost_month_eur=str(Decimal(row.spent).quantize(CENTS4)),
+        documents_month=usage.documents_month,
+        questions_month=usage.questions_month,
+        cost_month_eur=str(usage.cost_month.quantize(CENTS4)),
         budget_eur=str(settings.ai_monthly_budget_eur.quantize(Decimal("0.01"))),
     )
 

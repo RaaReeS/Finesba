@@ -41,8 +41,8 @@ async function AccountSections() {
       </Section>
       <Separator />
       <Section
-        title="Lectura de facturas"
-        description="Con qué se extraen los datos de las facturas que subes. Siempre las revisas tú antes de confirmarlas."
+        title="Lectura de facturas y asistente"
+        description="Con qué se extraen los datos de las facturas que subes (siempre las revisas tú antes de confirmarlas) y se interpretan las preguntas al asistente."
       >
         <AiProviderForm
           current={ai.provider}

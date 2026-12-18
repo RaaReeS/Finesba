@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { AI_PROVIDER_IDS } from "@/lib/ai";
+import { QUESTION_MAX, type AssistantAnswer } from "@/lib/assistant";
 import { updateAiSettings } from "@/lib/api/ai";
+import { askAssistant } from "@/lib/api/assistant";
 import { ApiError } from "@/lib/api/client";
 import { deleteAccount, updateProfile, updateSettings } from "@/lib/api/me";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -110,4 +112,24 @@ export async function deleteAccountAction(_: FormState, formData: FormData): Pro
   const supabase = await createSupabaseServerClient();
   await supabase.auth.signOut({ scope: "local" });
   redirect("/cuenta-eliminada");
+}
+
+export type AskResult = { ok: true; answer: AssistantAnswer } | { ok: false; message: string };
+
+const questionSchema = z
+  .string()
+  .trim()
+  .min(2, { error: "Escribe una pregunta." })
+  .max(QUESTION_MAX, { error: `Máximo ${QUESTION_MAX} caracteres.` });
+
+export async function askAssistantAction(question: string): Promise<AskResult> {
+  const parsed = questionSchema.safeParse(question);
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Pregunta no válida." };
+  try {
+    return { ok: true, answer: await askAssistant(parsed.data) };
+  } catch (error) {
+    if (error instanceof ApiError) return { ok: false, message: error.message };
+    throw error;
+  }
 }

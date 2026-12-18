@@ -74,6 +74,12 @@ test.describe("Aplicación", () => {
       "aria-current",
       "page",
     );
+    await nav.getByRole("link", { name: "Asistente", exact: true }).click();
+    await expect(page).toHaveURL(/\/asistente$/);
+    await expect(nav.getByRole("link", { name: "Asistente", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     await nav.getByRole("link", { name: "Exportar", exact: true }).click();
     await expect(page).toHaveURL(/\/exportar$/);
     await expect(nav.getByRole("link", { name: "Exportar", exact: true })).toHaveAttribute(

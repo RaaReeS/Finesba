@@ -50,17 +50,17 @@ export const FEATURES: Feature[] = [
   },
   {
     icon: ChartColumn,
-    title: "Panel de gastos",
+    title: "Panel de gastos y asistente",
     description:
-      "Gasto mensual, por categoría y por proveedor, IVA soportado registrado, facturas pendientes, pagadas y vencidas, y próximos vencimientos.",
-    status: "in_progress",
+      "Gasto mensual, por categoría y por proveedor, IVA soportado, pendientes y vencimientos. Y pregunta en lenguaje natural («¿Qué vence esta semana?»): el asistente responde con tus facturas confirmadas y te enseña de cuáles sale cada cifra.",
+    status: "available",
   },
   {
     icon: Download,
     title: "Exportación",
     description:
       "Descarga tus datos en CSV, Excel, JSON o un informe PDF, filtrando por fechas, proveedores y categorías.",
-    status: "in_progress",
+    status: "available",
   },
   {
     icon: ShieldCheck,

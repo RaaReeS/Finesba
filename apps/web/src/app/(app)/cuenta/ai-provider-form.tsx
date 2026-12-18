@@ -27,6 +27,7 @@ type Props = {
     documents_today: number;
     daily_limit: number;
     documents_month: number;
+    questions_month: number;
     cost_month_eur: string;
     budget_eur: string;
   };
@@ -146,12 +147,16 @@ export function AiProviderForm({ current, consentAt, providers, usage }: Props) 
               (no el archivo). Suele incluir nombres, NIF, direcciones e IBAN.
             </li>
             <li>
+              Del asistente solo se envían las preguntas que las reglas no entienden: el texto de la
+              pregunta, nunca los datos de tus facturas.
+            </li>
+            <li>
               {chosen.label} lo trata según sus propias condiciones, fuera de Finesba. Revísalas
               antes de aceptar.
             </li>
             <li>
-              Cada factura tiene un coste que se descuenta del límite mensual de tu espacio de
-              trabajo. Si se alcanza, o si el servicio falla, la factura se lee con reglas.
+              Cada factura o pregunta tiene un coste que se descuenta del límite mensual de tu
+              espacio de trabajo. Si se alcanza, o si el servicio falla, se usan las reglas.
             </li>
             <li>Puedes retirar el permiso cuando quieras volviendo a «Reglas» u «Ollama».</li>
           </ul>
@@ -163,7 +168,10 @@ export function AiProviderForm({ current, consentAt, providers, usage }: Props) 
               disabled={pending}
               className="mt-0.5 size-4 shrink-0 accent-primary"
             />
-            <span>Acepto que el texto de mis facturas se envíe a {chosen.label} para leerlas.</span>
+            <span>
+              Acepto que el texto de mis facturas y de mis preguntas al asistente se envíe a{" "}
+              {chosen.label}.
+            </span>
           </label>
           {current === selected && consentAt ? (
             <p className="text-xs text-muted-foreground">
@@ -183,7 +191,7 @@ export function AiProviderForm({ current, consentAt, providers, usage }: Props) 
         </p>
       </div>
 
-      <dl className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-2">
+      <dl className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm sm:grid-cols-3">
         <div>
           <dt className="text-xs text-muted-foreground">Facturas leídas con IA este mes</dt>
           <dd className="font-medium tabular-nums">
@@ -191,14 +199,19 @@ export function AiProviderForm({ current, consentAt, providers, usage }: Props) 
           </dd>
         </div>
         <div>
+          <dt className="text-xs text-muted-foreground">Preguntas al asistente con IA</dt>
+          <dd className="font-medium tabular-nums">{usage.questions_month} este mes</dd>
+        </div>
+        <div>
           <dt className="text-xs text-muted-foreground">Coste estimado este mes</dt>
           <dd className="font-medium tabular-nums">
             {eur(Number(usage.cost_month_eur), 4)} de un límite de {eur(Number(usage.budget_eur))}
           </dd>
         </div>
-        <p className="text-xs text-muted-foreground sm:col-span-2">
-          Del espacio de trabajo activo. El coste se calcula con los tokens que informa el proveedor
-          y los precios configurados en el servidor; tu factura del proveedor es la referencia.
+        <p className="text-xs text-muted-foreground sm:col-span-3">
+          Del espacio de trabajo activo; el límite cubre facturas y preguntas. El coste se calcula
+          con los tokens que informa el proveedor y los precios configurados en el servidor; tu
+          factura del proveedor es la referencia.
         </p>
       </dl>
     </div>

@@ -104,6 +104,9 @@ class Settings(BaseSettings):
     # Límites por organización. Al superarlos, la factura se lee con reglas.
     ai_monthly_budget_eur: Decimal = Field(default=Decimal("5"), ge=0, le=10_000)
     ai_daily_documents: int = Field(default=100, ge=0, le=100_000)
+    # Preguntas al asistente interpretadas con IA, al día por organización (Fase 11).
+    # Las que se entienden con reglas no cuentan: no tienen coste.
+    assistant_daily_questions: int = Field(default=200, ge=0, le=100_000)
     ai_timeout_seconds: float = Field(default=60, gt=0, le=600)
     ai_max_retries: int = Field(default=2, ge=0, le=5)  # reintentos tras el primer intento
     ai_max_input_chars: int = Field(default=24_000, ge=1000, le=200_000)

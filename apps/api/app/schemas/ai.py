@@ -27,6 +27,8 @@ class AiUsageOut(BaseModel):
     documents_today: int
     daily_limit: int
     documents_month: int
+    # Preguntas al asistente interpretadas con IA este mes (Fase 11).
+    questions_month: int
     # Texto con 4 decimales: el coste de una factura suele ser de céntimos.
     cost_month_eur: str
     budget_eur: str

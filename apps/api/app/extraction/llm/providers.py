@@ -7,6 +7,7 @@ Un proveedor está disponible solo si el servidor lo tiene configurado:
   uso; sin precios no se ofrecen, porque no se podría controlar el gasto.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -26,6 +27,8 @@ AiProvider = Literal["rules", "ollama", "openai", "gemini"]
 EXTERNAL: tuple[ProviderId, ...] = ("openai", "gemini")
 MILLION = Decimal(1_000_000)
 COST_STEP = Decimal("0.000001")  # columna numeric(10, 6)
+# El worker y el API crean así los clientes; las pruebas los sustituyen.
+LlmFactory = Callable[[ProviderId], LlmClient]
 # Para estimar antes de llamar: unos 3 caracteres por token en español (por exceso).
 CHARS_PER_TOKEN = 3
 

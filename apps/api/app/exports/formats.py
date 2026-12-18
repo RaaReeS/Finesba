@@ -28,6 +28,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
+from app.domain.money import format_money as _fmt_money
 from app.exports.model import ExportInvoice, ExportMeta
 
 ExportFormat = Literal["csv", "xlsx", "json", "pdf"]
@@ -287,16 +288,6 @@ def to_json(meta: ExportMeta) -> bytes:
 # ---------------------------------------------------------------------------------
 # Informe PDF
 # ---------------------------------------------------------------------------------
-def _fmt_money(value: Decimal | None, currency: str = "EUR") -> str:
-    if value is None:
-        return "—"
-    sign = "-" if value < 0 else ""
-    integer, decimals = f"{abs(value):.2f}".split(".")
-    groups = f"{int(integer):,}".replace(",", ".")
-    symbol = "€" if currency == "EUR" else currency
-    return f"{sign}{groups},{decimals} {symbol}"
-
-
 def totals_by_currency(invoices: Iterable[ExportInvoice]) -> dict[str, dict[str, Decimal]]:
     """Sumas por moneda (Decimal): nunca se suman importes de monedas distintas."""
     sums: dict[str, dict[str, Decimal]] = defaultdict(

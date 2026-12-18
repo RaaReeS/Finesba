@@ -264,3 +264,20 @@ class ExtractionRecord(Base):
     requested_provider: Mapped[str | None] = mapped_column(Text)
     fallback_reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class AssistantQuery(Base):
+    """Cada pregunta al asistente (sin su texto): uso y coste (Fase 11)."""
+
+    __tablename__ = "assistant_queries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    user_id: Mapped[uuid.UUID]
+    tool: Mapped[str] = mapped_column(Text)
+    engine: Mapped[str] = mapped_column(Text)
+    fallback_reason: Mapped[str | None] = mapped_column(Text)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    cost_eur: Mapped[Decimal] = mapped_column(Numeric(10, 6), server_default="0")
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
