@@ -132,9 +132,17 @@ async def document_page(
     session: UserSession,
     storage: Storage,
     zoom: Annotated[int, Query(ge=1, le=2)] = 1,
+    rotate: Annotated[int, Query(ge=0, le=270, multiple_of=90)] = 0,
 ) -> Response:
     image = await documents.page_image(
-        session, storage, request.app.state.page_cache, user, document_id, page=page, zoom=zoom
+        session,
+        storage,
+        request.app.state.page_cache,
+        user,
+        document_id,
+        page=page,
+        zoom=zoom,
+        rotation=rotate,
     )
     # Privada: nunca en cachés compartidas. El navegador puede reutilizarla 10 min.
     return Response(

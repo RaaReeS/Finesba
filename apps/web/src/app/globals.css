@@ -23,6 +23,7 @@
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+  --color-chart-previous: var(--chart-previous);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -78,6 +79,8 @@
   --input: oklch(0.88 0.01 255);
   --ring: oklch(0.55 0.22 263);
   --chart-1: oklch(0.55 0.22 263);
+  /* Mes anterior en las comparaciones: el mismo azul, más claro (rampa ordinal validada). */
+  --chart-previous: oklch(0.75 0.11 263);
   --chart-2: oklch(0.7 0.14 230);
   --chart-3: oklch(0.38 0.09 265);
   --chart-4: oklch(0.72 0.12 175);
@@ -115,6 +118,7 @@
   --input: oklch(1 0 0 / 14%);
   --ring: oklch(0.66 0.19 263);
   --chart-1: oklch(0.66 0.19 263);
+  --chart-previous: oklch(0.45 0.12 263);
   --chart-2: oklch(0.76 0.12 230);
   --chart-3: oklch(0.55 0.1 280);
   --chart-4: oklch(0.76 0.12 175);

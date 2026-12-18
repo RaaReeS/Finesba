@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import catalog, documents, health, invoices, me
+from app.api.routes import catalog, dashboard, documents, health, invoices, me
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
@@ -67,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(me.router)
     app.include_router(invoices.router)
     app.include_router(catalog.router)
+    app.include_router(dashboard.router)
     app.include_router(documents.router)
     return app
 

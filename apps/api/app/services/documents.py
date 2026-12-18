@@ -343,6 +343,7 @@ async def page_image(
     *,
     page: int,
     zoom: int,
+    rotation: int = 0,
 ) -> bytes:
     """Imagen JPEG de una página. Se comprueba el acceso antes de mirar la caché."""
     org_id = await _active_org(session, user, write=False)
@@ -350,13 +351,13 @@ async def page_image(
     if not 1 <= page <= (doc.page_count or 1):
         raise PageNotFoundError()
     # La ruta incluye la organización y un UUID: la clave no se puede compartir entre cuentas.
-    key = (doc.storage_path, page, zoom)
+    key = (doc.storage_path, page, zoom, rotation)
     cached = cache.get(key)
     if cached is not None:
         return cached
     data = await storage.download(doc.storage_path)
     try:
-        image = await asyncio.to_thread(render_page, data, doc.mime_type, page, zoom)
+        image = await asyncio.to_thread(render_page, data, doc.mime_type, page, zoom, rotation)
     except IndexError as exc:
         raise PageNotFoundError() from exc
     cache.put(key, image)

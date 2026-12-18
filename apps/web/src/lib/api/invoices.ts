@@ -10,7 +10,7 @@ const decimal = z
   .regex(/^-?\d+\.\d{2}$/)
   .nullable();
 
-const invoiceStatusSchema = z.enum([
+export const invoiceStatusSchema = z.enum([
   "pending_processing",
   "processing",
   "failed",

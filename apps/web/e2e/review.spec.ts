@@ -86,10 +86,12 @@ test.describe("Revisión de facturas (requiere el worker en marcha)", () => {
     await expect(page.getByText(/^Confirmada el/)).toBeVisible();
     await expect(form.getByLabel("Total")).toBeDisabled();
 
-    // Cuenta en el panel.
-    await page.goto("/panel");
-    const confirmed = page.getByRole("listitem").filter({ hasText: "Confirmadas" });
-    await expect(confirmed).toContainText("1");
+    // Cuenta en el panel (periodo fijo: la factura de ejemplo es de noviembre de 2026).
+    await page.goto("/panel?periodo=personalizado&desde=2026-11-01&hasta=2026-11-30");
+    const byStatus = page.getByRole("list", { name: "Facturas por estado" });
+    await expect(byStatus.getByRole("listitem").filter({ hasText: "Confirmada" })).toContainText(
+      "1",
+    );
 
     // Reabrir vuelve a permitir la edición.
     await page.goBack();
@@ -129,6 +131,37 @@ test.describe("Revisión de facturas (requiere el worker en marcha)", () => {
     await page.getByRole("button", { name: "Guardar borrador" }).click();
     await expect(page.getByText("Borrador guardado.")).toBeVisible();
     await expect(page.getByText("Pendiente de revisión").first()).toBeVisible();
+  });
+
+  test("el visor gira la página y el documento se puede volver a leer", async ({ page }) => {
+    await uploadAndOpenReview(page, PDF, /Pendiente de revisión/);
+    const pageImage = page.getByRole("img", { name: /Página 1 de 1/ });
+    await expect
+      .poll(() => pageImage.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    // Vertical (A4) → girada 90°: más ancha que alta, generada por el API.
+    await page.getByRole("button", { name: /^Girar el documento 90°/ }).click();
+    await expect(pageImage).toHaveAttribute("src", /girar=90/);
+    await expect
+      .poll(() =>
+        pageImage.evaluate((img: HTMLImageElement) =>
+          img.complete && img.naturalWidth > 0 ? img.naturalWidth > img.naturalHeight : null,
+        ),
+      )
+      .toBe(true);
+
+    // Volver a leer: se avisa de que se pierden las correcciones del borrador.
+    await page.getByRole("button", { name: "Volver a leer" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Se perderán las correcciones");
+    await dialog.getByRole("button", { name: "Volver a leer" }).click();
+    await expect(page).toHaveURL(/\/facturas\/subir$/);
+    await expect(
+      page
+        .getByRole("region", { name: "Historial de subidas" })
+        .getByRole("row")
+        .filter({ hasText: "factura-ejemplo.pdf" }),
+    ).toContainText(/Pendiente de revisión/, { timeout: 30_000 });
   });
 
   test("otra cuenta no puede ver la factura ni sus páginas", async ({ page, browser }) => {

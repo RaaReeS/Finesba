@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, FileWarning, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+import { ExternalLink, FileWarning, RotateCw, RotateCwSquare, ZoomIn, ZoomOut } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ type Props = { documentId: string; filename: string; pageCount: number };
  */
 export function DocumentViewer({ documentId, filename, pageCount }: Props) {
   const [zoom, setZoom] = useState<1 | 2>(1);
+  // Escaneos o fotos de lado: el API devuelve la página ya girada (sentido horario).
+  const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
   const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
 
   return (
@@ -39,6 +41,15 @@ export function DocumentViewer({ documentId, filename, pageCount }: Props) {
           >
             {zoom === 1 ? <ZoomIn aria-hidden="true" /> : <ZoomOut aria-hidden="true" />}
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            onClick={() => setRotation((r) => ((r + 90) % 360) as typeof r)}
+            aria-label={`Girar el documento 90° (ahora ${rotation}°)`}
+          >
+            <RotateCwSquare aria-hidden="true" />
+          </Button>
           <Button asChild variant="ghost" size="icon" className="size-8">
             <a
               href={`/api/documentos/${documentId}/archivo`}
@@ -55,8 +66,8 @@ export function DocumentViewer({ documentId, filename, pageCount }: Props) {
         <div className="grid gap-3" style={{ width: zoom === 2 ? "200%" : "100%" }}>
           {pages.map((page) => (
             <PageImage
-              key={`${page}-${zoom}`}
-              src={`/api/documentos/${documentId}/paginas/${page}?zoom=${zoom}`}
+              key={`${page}-${zoom}-${rotation}`}
+              src={`/api/documentos/${documentId}/paginas/${page}?zoom=${zoom}${rotation ? `&girar=${rotation}` : ""}`}
               alt={`Página ${page} de ${pageCount} de ${filename}`}
             />
           ))}

@@ -16,11 +16,17 @@ from app.pipeline.text import DocumentUnreadableError
 
 # Ancho máximo en píxeles por nivel de zoom (1 = normal, 2 = ampliado).
 WIDTHS = {1: 1100, 2: 2000}
+ROTATIONS = (0, 90, 180, 270)  # grados, en el sentido de las agujas del reloj
 JPEG_QUALITY = 82
 
 
-def render_page(data: bytes, mime_type: str, page: int, zoom: int) -> bytes:
-    """JPEG de la página `page` (empieza en 1). Código síncrono: usar en un hilo."""
+def render_page(data: bytes, mime_type: str, page: int, zoom: int, rotation: int = 0) -> bytes:
+    """JPEG de la página `page` (empieza en 1), girada `rotation` grados en sentido horario.
+
+    Código síncrono: usar en un hilo.
+    """
+    if rotation not in ROTATIONS:
+        raise ValueError(rotation)
     width = WIDTHS[zoom]
     if mime_type == "application/pdf":
         try:
@@ -44,6 +50,13 @@ def render_page(data: bytes, mime_type: str, page: int, zoom: int) -> bytes:
             image = image.resize(
                 (width, round(image.height * width / image.width)), Image.Resampling.LANCZOS
             )
+    if rotation:
+        # PIL gira en sentido antihorario; `expand` recoloca el ancho y el alto.
+        image = image.rotate(-rotation, expand=True)
+        if image.width > width:
+            image = image.resize(
+                (width, round(image.height * width / image.width)), Image.Resampling.LANCZOS
+            )
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=JPEG_QUALITY, optimize=True)
     return buffer.getvalue()
@@ -53,18 +66,18 @@ class PageCache:
     """Caché LRU en memoria de páginas ya generadas (por proceso)."""
 
     def __init__(self, max_items: int = 64) -> None:
-        self._items: OrderedDict[tuple[str, int, int], bytes] = OrderedDict()
+        self._items: OrderedDict[tuple[str, int, int, int], bytes] = OrderedDict()
         self._max = max_items
         self._lock = threading.Lock()
 
-    def get(self, key: tuple[str, int, int]) -> bytes | None:
+    def get(self, key: tuple[str, int, int, int]) -> bytes | None:
         with self._lock:
             value = self._items.get(key)
             if value is not None:
                 self._items.move_to_end(key)
             return value
 
-    def put(self, key: tuple[str, int, int], value: bytes) -> None:
+    def put(self, key: tuple[str, int, int, int], value: bytes) -> None:
         with self._lock:
             self._items[key] = value
             self._items.move_to_end(key)

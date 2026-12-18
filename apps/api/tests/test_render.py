@@ -36,6 +36,17 @@ def test_images_are_never_enlarged_but_large_ones_shrink() -> None:
     assert _size(render_page(wide, "image/jpeg", 1, 1)) == (WIDTHS[1], 550)
 
 
+def test_rotation_swaps_width_and_height_and_keeps_the_width_limit() -> None:
+    image = make_image(size=(64, 32))
+    assert _size(render_page(image, "image/png", 1, 1, rotation=90)) == (32, 64)
+    assert _size(render_page(image, "image/png", 1, 1, rotation=180)) == (64, 32)
+    # Una página A4 girada no supera el ancho del nivel de zoom.
+    width, height = _size(render_page(make_pdf(pages=1), "application/pdf", 1, 1, rotation=270))
+    assert width == WIDTHS[1] and width > height
+    with pytest.raises(ValueError):
+        render_page(image, "image/png", 1, 1, rotation=45)
+
+
 def test_unreadable_pdf() -> None:
     with pytest.raises(DocumentUnreadableError):
         render_page(b"%PDF-1.7 roto", "application/pdf", 1, 1)
@@ -43,10 +54,10 @@ def test_unreadable_pdf() -> None:
 
 def test_page_cache_evicts_the_least_recently_used() -> None:
     cache = PageCache(max_items=2)
-    cache.put(("a", 1, 1), b"a")
-    cache.put(("b", 1, 1), b"b")
-    assert cache.get(("a", 1, 1)) == b"a"  # «a» pasa a ser la más reciente
-    cache.put(("c", 1, 1), b"c")
-    assert cache.get(("b", 1, 1)) is None
-    assert cache.get(("a", 1, 1)) == b"a"
-    assert cache.get(("c", 1, 1)) == b"c"
+    cache.put(("a", 1, 1, 0), b"a")
+    cache.put(("b", 1, 1, 0), b"b")
+    assert cache.get(("a", 1, 1, 0)) == b"a"  # «a» pasa a ser la más reciente
+    cache.put(("c", 1, 1, 0), b"c")
+    assert cache.get(("b", 1, 1, 0)) is None
+    assert cache.get(("a", 1, 1, 0)) == b"a"
+    assert cache.get(("c", 1, 1, 0)) == b"c"

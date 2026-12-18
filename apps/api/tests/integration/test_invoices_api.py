@@ -96,6 +96,12 @@ async def test_page_images(
     assert r.content.startswith(b"\xff\xd8")
     zoomed = api.get(f"/v1/documents/{doc_id}/pages/1?zoom=2", headers=owner.headers)
     assert len(zoomed.content) > len(r.content)
+    rotated = api.get(f"/v1/documents/{doc_id}/pages/1?rotate=90", headers=owner.headers)
+    assert rotated.status_code == 200 and rotated.content != r.content
+    assert (
+        api.get(f"/v1/documents/{doc_id}/pages/1?rotate=45", headers=owner.headers).status_code
+        == 422
+    )
 
     assert api.get(f"/v1/documents/{doc_id}/pages/2", headers=owner.headers).status_code == 404
     assert (

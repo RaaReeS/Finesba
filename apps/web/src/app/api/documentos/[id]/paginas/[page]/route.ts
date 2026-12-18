@@ -17,10 +17,15 @@ export async function GET(
     return notFound();
   }
   const zoom = request.nextUrl.searchParams.get("zoom") === "2" ? 2 : 1;
+  const requested = Number(request.nextUrl.searchParams.get("girar"));
+  const rotate = [90, 180, 270].includes(requested) ? requested : 0;
   try {
-    const res = await apiFetch(`/v1/documents/${id}/pages/${pageNumber}?zoom=${zoom}`, {
-      signal: AbortSignal.timeout(60_000),
-    });
+    const res = await apiFetch(
+      `/v1/documents/${id}/pages/${pageNumber}?zoom=${zoom}&rotate=${rotate}`,
+      {
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
     return new NextResponse(res.body, {
       headers: {
         "Content-Type": "image/jpeg",

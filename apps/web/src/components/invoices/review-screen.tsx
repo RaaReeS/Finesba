@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Lock,
   Plus,
+  RefreshCw,
   TriangleAlert,
   Trash2,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   saveInvoiceAction,
   validateInvoiceAction,
 } from "@/app/(app)/facturas/[id]/revisar/actions";
+import { reprocessDocumentAction } from "@/app/(app)/facturas/subir/actions";
 import { StatusBadge } from "@/components/documents/status-badge";
 import { DocumentViewer } from "@/components/invoices/document-viewer";
 import { FieldOrigin } from "@/components/invoices/field-origin";
@@ -308,6 +310,9 @@ export function ReviewScreen({
             ) : null}
           </div>
         </div>
+        {editable && detail.can_write && detail.document ? (
+          <ReprocessButton documentId={detail.document.id} />
+        ) : null}
       </div>
 
       {detail.status === "validated" ? (
@@ -457,6 +462,48 @@ export function ReviewScreen({
         </div>
       </Tabs>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Volver a leer el documento
+// ---------------------------------------------------------------------------
+function ReprocessButton({ documentId }: { documentId: string }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  function reprocess() {
+    startTransition(async () => {
+      const result = await reprocessDocumentAction(documentId);
+      if (!result.ok) {
+        toast.error(result.message);
+        return;
+      }
+      toast.success("El documento se está leyendo de nuevo.");
+      router.push("/facturas/subir");
+    });
+  }
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" disabled={pending}>
+          <RefreshCw aria-hidden="true" />
+          Volver a leer
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Volver a leer el documento?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Los datos de esta factura se sustituirán por una lectura nueva del documento. Se
+            perderán las correcciones que hayas hecho en el borrador.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={reprocess}>Volver a leer</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
