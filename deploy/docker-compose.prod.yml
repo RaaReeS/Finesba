@@ -1,0 +1,72 @@
+# Despliegue de Finesba en un servidor propio (VPS) con Supabase en la nube.
+#
+#   cp deploy/.env.production.example deploy/.env.production   # y rellénalo
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.production up -d --build
+#
+# Solo Caddy publica puertos (80/443, HTTPS automático). El API no se expone a
+# Internet: el navegador habla con la web y la web llama al API por la red interna.
+# Guía completa: docs/despliegue.md
+name: finesba-prod
+
+x-api-env: &api-env
+  ENVIRONMENT: production
+  DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL}
+  SUPABASE_URL: ${SUPABASE_URL:?Define SUPABASE_URL}
+  SUPABASE_PUBLIC_URL: ${SUPABASE_URL}
+  SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?Define SUPABASE_SECRET_KEY}
+  DEMO_ENABLED: ${DEMO_ENABLED:-true}
+  # IA externa: desactivada salvo que se configure a propósito (tiene coste).
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  AI_MONTHLY_BUDGET_EUR: ${AI_MONTHLY_BUDGET_EUR:-5}
+
+services:
+  api:
+    build: ../apps/api
+    image: finesba-api
+    environment: *api-env
+    restart: unless-stopped
+
+  worker:
+    image: finesba-api
+    command: ["python", "-m", "app.worker"]
+    environment: *api-env
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  web:
+    build: ../apps/web
+    environment:
+      API_INTERNAL_URL: http://api:8000
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?Define SUPABASE_PUBLISHABLE_KEY}
+      SITE_URL: https://${DOMAIN:?Define DOMAIN}
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:

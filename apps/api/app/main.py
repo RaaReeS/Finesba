@@ -15,6 +15,7 @@ from app.api.routes import (
     assistant,
     catalog,
     dashboard,
+    demo,
     documents,
     exports,
     health,
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.storage = storage_from_settings(settings)
         # Cliente HTTP para los proveedores de IA del asistente (sin redirecciones).
         http = httpx.AsyncClient(follow_redirects=False)
+        app.state.http = http
         if app.state.llm is None:  # las pruebas pueden haber puesto uno simulado
             app.state.llm = lambda provider: build_client(provider, settings, http)
         yield
@@ -103,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(exports.router)
     app.include_router(documents.router)
     app.include_router(assistant.router)
+    app.include_router(demo.router)
     return app
 
 

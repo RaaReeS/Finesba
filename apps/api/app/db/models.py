@@ -53,6 +53,7 @@ class Organization(TimestampMixin, Base):
     tax_id: Mapped[str | None] = mapped_column(String(20))
     is_personal: Mapped[bool] = mapped_column(Boolean, server_default="false")
     is_demo: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    demo_expires_at: Mapped[datetime | None]  # solo en las demo (Fase 13)
     created_by: Mapped[uuid.UUID | None]
 
 

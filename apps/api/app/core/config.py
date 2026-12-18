@@ -81,6 +81,15 @@ class Settings(BaseSettings):
     rate_limit_assistant_per_minute: int = Field(default=30, ge=1, le=10_000)
     max_json_body_bytes: int = Field(default=1024 * 1024, ge=16 * 1024, le=10 * 1024 * 1024)
 
+    # Modo demostración (Fase 13): cuentas temporales con datos ficticios.
+    demo_enabled: bool = True
+    demo_ttl_hours: int = Field(default=24, ge=1, le=168)
+    demo_max_active: int = Field(default=100, ge=1, le=10_000)
+    demo_signups_per_hour: int = Field(default=30, ge=1, le=10_000)
+    demo_signups_per_client_per_hour: int = Field(default=3, ge=1, le=100)
+    # Documentos por organización demo: los 50 cargados y unos pocos más subidos.
+    demo_max_documents: int = Field(default=60, ge=50, le=500)
+
     # Procesamiento (worker): OCR local con Tesseract y extracción por reglas.
     ocr_language: str = "spa"
     ocr_max_pages: int = Field(default=10, ge=1, le=50)

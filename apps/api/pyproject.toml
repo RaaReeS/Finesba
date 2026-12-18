@@ -63,3 +63,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]  # permitimos caracteres españoles (á,
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
+
+# El generador de PDF de la demo es casi todo llamadas a PyMuPDF, que no tiene tipos.
+[[tool.mypy.overrides]]
+module = ["app.demo.pdf"]
+disallow_untyped_calls = false
+warn_return_any = false

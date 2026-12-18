@@ -49,6 +49,15 @@ export default function PrivacyPage() {
             todos los datos de tus espacios de trabajo no compartidos.
           </p>
         </section>
+        <section className="grid gap-2">
+          <h2>Modo demostración</h2>
+          <p>
+            La demo crea una cuenta temporal con datos ficticios y la borra, con sus archivos, al
+            cabo de 24 horas. No pide nombre ni correo. Para limitar el número de demos por
+            visitante se guarda durante 48 horas un resumen no reversible (HMAC) de la dirección IP,
+            no la IP en sí. En la demo no se envía nada a servicios de IA externos.
+          </p>
+        </section>
       </article>
     </div>
   );

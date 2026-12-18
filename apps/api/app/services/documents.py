@@ -24,6 +24,7 @@ from app.core.config import Settings
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.security import AuthUser
 from app.db.models import Document, Invoice, ProcessingJob, Profile
+from app.demo.guard import check_demo_upload
 from app.domain.files import FileLimits, clean_filename, inspect_file
 from app.pipeline.render import PageCache, render_page
 from app.schemas.documents import (
@@ -106,6 +107,7 @@ async def upload_document(
 ) -> DocumentUploaded:
     user_id = uuid.UUID(user.id)
     org_id = await _active_org(session, user, write=True)
+    await check_demo_upload(session, settings, org_id)
     name = clean_filename(filename)
     # PyMuPDF y Pillow son código síncrono que usa CPU: se ejecutan en otro hilo
     # para no bloquear el bucle de eventos mientras atiende otras peticiones.

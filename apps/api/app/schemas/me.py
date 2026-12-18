@@ -21,6 +21,9 @@ class OrganizationOut(BaseModel):
     name: str
     role: OrgRole
     is_personal: bool
+    # Modo demostración: datos ficticios que se borran al caducar.
+    is_demo: bool = False
+    demo_expires_at: datetime | None = None
 
 
 class ProfileOut(BaseModel):

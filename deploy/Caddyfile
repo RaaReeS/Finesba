@@ -1,0 +1,8 @@
+# HTTPS automático (Let's Encrypt) para el dominio de DOMAIN.
+# Caddy sustituye la cabecera X-Forwarded-For por la IP real del visitante, que la
+# web usa para limitar las demos por visitante: no pongas otro proxy delante sin
+# configurar trusted_proxies.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

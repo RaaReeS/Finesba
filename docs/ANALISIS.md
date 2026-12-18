@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 12 (diciembre de 2026).
+> Última revisión: Fase 13 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 
@@ -223,11 +223,11 @@ Cada fase termina con: tests ejecutados, verificación manual, lista de archivos
 | 6 | Pantalla de revisión (visor + formulario), validaciones y alertas, confirmación | ✔ |
 | 7 | Tabla de facturas (búsqueda, filtros, orden, paginación, selección, etiquetas, notas, historial), proveedores y categorías | ✔ |
 | 8 | Dashboard con KPIs y gráficas reales, filtros | ✔ |
-| 9 | Exportación CSV, Excel, JSON, PDF (protección contra inyección de fórmulas) | |
-| 10 | Adaptadores Ollama, OpenAI, Gemini; límites de consumo, costes, consentimiento | |
-| 11 | Asistente conversacional con funciones controladas (sin SQL libre) y referencias | |
-| 12 | Endurecimiento: rate limiting, CSP, revisión de seguridad, rendimiento, documentación | |
-| 13 | Modo demo aislado (50 facturas, 15 proveedores, PDFs generados), despliegue | |
+| 9 | Exportación CSV, Excel, JSON, PDF (protección contra inyección de fórmulas) | ✔ (post-MVP) |
+| 10 | Adaptadores Ollama, OpenAI, Gemini; límites de consumo, costes, consentimiento | ✔ (post-MVP) |
+| 11 | Asistente conversacional con funciones controladas (sin SQL libre) y referencias | ✔ (post-MVP) |
+| 12 | Endurecimiento: rate limiting, CSP, revisión de seguridad, rendimiento, documentación | ✔ (post-MVP) |
+| 13 | Modo demo aislado (50 facturas, 15 proveedores, PDFs generados), despliegue | ✔ (post-MVP) |
 
 ## 7. Estimación de costes
 
@@ -242,6 +242,8 @@ Cada fase termina con: tests ejecutados, verificación manual, lista de archivos
 | IA | Reglas (local) · Ollama (local, requiere ~8 GB RAM para un modelo de 7-8B) | OpenAI/Gemini: céntimos de euro por factura con modelos pequeños; se registrará el coste por llamada y habrá límite mensual configurable |
 
 No se contratará ni activará ningún servicio de pago.
+
+**Actualización Fase 13.** Precios revisados para la [guía de despliegue](despliegue.md): Supabase Pro 25 $/mes (Free: 0 $); Hetzner CX23 unos 5,49 €/mes + 0,50 € de IPv4 sin IVA tras la subida de junio de 2026. El despliegue documentado (Supabase Free + VPS + Caddy) cuesta unos 6 €/mes; en local, 0 €.
 
 **Precios de las APIs de IA (consultados en diciembre de 2026, Fase 10).** Las fuentes consultadas no coinciden entre sí, así que solo se da un orden de magnitud. Los modelos pequeños de OpenAI y los Flash de Gemini cuestan del orden de 0,25–1,50 $ por millón de tokens de entrada y 2–7,50 $ por millón de salida. Una factura típica (unos 2.000 tokens de entrada y 500 de salida) cuesta entre 0,1 y 0,7 céntimos. Comprueba los precios vigentes en las páginas oficiales ([OpenAI](https://developers.openai.com/api/docs/pricing), [Gemini](https://ai.google.dev/gemini-api/docs/pricing)) y ponlos en `OPENAI_EUR_PER_MTOK_*` / `GEMINI_EUR_PER_MTOK_*`. Sin precios, el servidor no ofrece esos proveedores. **Alternativa gratuita:** reglas (por defecto) u Ollama en local.
 

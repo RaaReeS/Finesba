@@ -53,7 +53,14 @@ async def get_me(session: AsyncSession, user: AuthUser) -> MeOut:
         .order_by(Organization.is_personal.desc(), Organization.name)
     )
     organizations = [
-        OrganizationOut(id=org.id, name=org.name, role=role, is_personal=org.is_personal)
+        OrganizationOut(
+            id=org.id,
+            name=org.name,
+            role=role,
+            is_personal=org.is_personal,
+            is_demo=org.is_demo,
+            demo_expires_at=org.demo_expires_at,
+        )
         for org, role in rows.all()
     ]
     return MeOut(

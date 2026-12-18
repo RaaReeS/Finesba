@@ -9,6 +9,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { DemoButton } from "@/components/demo/demo-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -79,10 +80,12 @@ function Hero() {
                 <ArrowRight aria-hidden="true" />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outline">
-              <Link href="/#como-funciona">Ver cómo funciona</Link>
-            </Button>
+            <DemoButton size="lg" variant="outline" />
           </div>
+          <p className="mt-3 text-sm text-muted-foreground">
+            La demo no pide datos: crea una cuenta temporal con 50 facturas ficticias que se borra
+            en 24 horas.
+          </p>
         </div>
         <div className="mt-14 sm:mt-16">
           <ProductPreview />
@@ -231,9 +234,7 @@ function FinalCta() {
           <Button asChild size="lg">
             <Link href="/registro">Crear cuenta</Link>
           </Button>
-          <Button asChild size="lg" variant="outline">
-            <Link href="/iniciar-sesion">Ya tengo cuenta</Link>
-          </Button>
+          <DemoButton size="lg" variant="outline" />
         </div>
       </div>
     </section>

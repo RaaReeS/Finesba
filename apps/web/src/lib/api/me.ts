@@ -27,6 +27,8 @@ export const meSchema = z.object({
       name: z.string(),
       role: z.enum(["owner", "admin", "member", "viewer"]),
       is_personal: z.boolean(),
+      is_demo: z.boolean(),
+      demo_expires_at: z.string().nullable(),
     }),
   ),
 });

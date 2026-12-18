@@ -96,7 +96,7 @@ _LABEL_PREFIX = re.compile(
 )
 _TAX_ID_LABEL = re.compile(r"\b(?:c\.?i\.?f\.?|n\.?i\.?f\.?|n\.?i\.?e\.?|dni|vat|nif-iva)\b\s*:?")
 _NOT_A_NAME = re.compile(
-    r"\d{5}|^c/|^calle\b|^avda|^avenida|^plaza|^pza|^paseo|^ctra|^pol\.|^tel|^tfno|^email|@|www\.|https?:|"
+    r"\d{5}|^c/|^calle\b|^avda|^avenida|^plaza|^pza|^paseo|^ctra|^pol\.|^tel\b|^telf|^telefono|^tfno|^email|@|www\.|https?:|"
     r"\bfactura\b|\bfecha\b|\bcliente\b|\btotal\b|\biban\b|\bpagina\b|\bcif\b|\bnif\b|"
     r"\bconcepto\b|\bcant\b|\bprecio\b|\bimporte\b|\bdescripcion\b|\bunidades\b|"
     r"\binvoice\b|\bdate\b|\bbill\b|\bvat\b"

@@ -44,12 +44,20 @@ async function AccountSections() {
         title="Lectura de facturas y asistente"
         description="Con qué se extraen los datos de las facturas que subes (siempre las revisas tú antes de confirmarlas) y se interpretan las preguntas al asistente."
       >
-        <AiProviderForm
-          current={ai.provider}
-          consentAt={ai.consent_at}
-          providers={ai.providers}
-          usage={ai.usage}
-        />
+        {ai.demo ? (
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            En la demostración las facturas se leen solo con reglas, en este servidor: no se envía
+            nada a servicios de IA externos. En una cuenta normal puedes elegir Ollama, OpenAI o
+            Gemini con tu consentimiento.
+          </p>
+        ) : (
+          <AiProviderForm
+            current={ai.provider}
+            consentAt={ai.consent_at}
+            providers={ai.providers}
+            usage={ai.usage}
+          />
+        )}
       </Section>
       <Separator />
       <Section title="Contraseña" description="Por seguridad, necesitas tu contraseña actual.">

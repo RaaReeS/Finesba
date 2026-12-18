@@ -283,14 +283,16 @@ class Processor:
             row = (
                 await session.execute(
                     text(
-                        "select s.ai_provider, s.external_ai_consent_at from documents d "
+                        "select s.ai_provider, s.external_ai_consent_at, o.is_demo "
+                        "from documents d "
                         "join user_settings s on s.user_id = d.uploaded_by "
+                        "join organizations o on o.id = d.organization_id "
                         "where d.id = :d and d.organization_id = :o"
                     ),
                     {"d": job.document_id, "o": job.organization_id},
                 )
             ).first()
-        if row is None:  # sin autor conocido (o sin preferencias): reglas
+        if row is None or row.is_demo:  # sin autor conocido, o demo: siempre reglas
             return "rules", None, None
         requested: AiProvider = row.ai_provider
         if requested == "rules":

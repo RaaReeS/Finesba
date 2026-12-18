@@ -16,6 +16,7 @@ from app.core.config import Settings
 from app.core.errors import AppError, NotFoundError
 from app.core.security import AuthUser
 from app.db.models import UserSettings
+from app.demo.guard import ensure_not_demo, is_demo_org
 from app.extraction.llm.providers import catalog
 from app.schemas.ai import AiProviderOut, AiSettingsOut, AiSettingsUpdate, AiUsageOut
 from app.services import audit
@@ -83,9 +84,11 @@ async def get_ai_settings(
     session: AsyncSession, user: AuthUser, settings: Settings
 ) -> AiSettingsOut:
     row = await _row(session, user)
+    demo = await is_demo_org(session, await _active_org(session, user, write=False))
     return AiSettingsOut(
         provider=row.ai_provider,
         consent_at=row.external_ai_consent_at,
+        demo=demo,
         providers=_providers(settings),
         usage=await _usage(session, user, settings),
     )
@@ -96,6 +99,11 @@ async def update_ai_settings(
 ) -> AiSettingsOut:
     row = await _row(session, user)
     if data.provider != "rules":
+        await ensure_not_demo(
+            session,
+            await _active_org(session, user, write=False),
+            "En la demostración solo se usan reglas: no se envía nada a servicios de IA.",
+        )
         info = catalog(settings)[data.provider]
         if not info.configured:
             raise AiProviderUnavailableError()

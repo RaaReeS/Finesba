@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { AppTopbar } from "@/components/app/app-topbar";
+import { DemoBanner } from "@/components/demo/demo-banner";
 import { NoticeToast } from "@/components/app/notice-toast";
 import { ThemeSync } from "@/components/app/theme-sync";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -33,6 +34,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       />
       <SidebarInset id="contenido">
         <AppTopbar />
+        {organization?.is_demo ? <DemoBanner expiresAt={organization.demo_expires_at} /> : null}
         {/* Las pantallas que lo necesitan (revisión: documento + formulario) usan más ancho. */}
         <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 has-[[data-layout=wide]]:max-w-[1600px] sm:px-6">
           {children}

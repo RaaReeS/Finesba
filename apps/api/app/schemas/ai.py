@@ -37,6 +37,8 @@ class AiUsageOut(BaseModel):
 class AiSettingsOut(BaseModel):
     provider: AiProviderId
     consent_at: datetime | None
+    # En una cuenta demo solo se usan reglas (sin servicios de IA de pago).
+    demo: bool = False
     providers: list[AiProviderOut]
     usage: AiUsageOut
 

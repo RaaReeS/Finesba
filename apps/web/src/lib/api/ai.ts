@@ -10,6 +10,7 @@ const providerId = z.enum(AI_PROVIDER_IDS);
 export const aiSettingsSchema = z.object({
   provider: providerId,
   consent_at: z.string().nullable(),
+  demo: z.boolean(),
   providers: z.array(
     z.object({
       id: providerId,

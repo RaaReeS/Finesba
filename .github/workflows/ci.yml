@@ -95,6 +95,8 @@ jobs:
           OPENAI_EUR_PER_MTOK_INPUT: "1"
           OPENAI_EUR_PER_MTOK_OUTPUT: "4"
           AI_MAX_RETRIES: "0"
+          # Todas las peticiones E2E llegan desde la misma IP.
+          DEMO_SIGNUPS_PER_CLIENT_PER_HOUR: "20"
         run: |
           uvicorn app.main:app --port 8000 &
           python -m app.worker > worker.log 2>&1 &

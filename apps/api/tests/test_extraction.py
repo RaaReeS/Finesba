@@ -199,6 +199,13 @@ def test_supplier_name_skips_banner_lines() -> None:
     assert data.supplier_name == "Papelería Ejemplo S.L."
 
 
+def test_names_starting_with_tel_are_not_phone_lines() -> None:
+    data = extract(
+        "Telecomunicaciones Ejemplo S.A.", "Tel. 600 000 000", "CIF B40254252", "TOTAL 10,00 €"
+    ).data
+    assert data.supplier_name == "Telecomunicaciones Ejemplo S.A."
+
+
 def test_self_employed_supplier_without_legal_form() -> None:
     data = extract("Marta Prueba Ejemplo", "NIF 96657987G", "TOTAL 10,00 €").data
     assert data.supplier_name == "Marta Prueba Ejemplo"

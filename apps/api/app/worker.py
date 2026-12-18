@@ -20,6 +20,7 @@ import httpx2 as httpx
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.demo.service import purge_expired_demos
 from app.extraction.llm.clients import LlmClient, ProviderId
 from app.extraction.llm.providers import build_client, catalog
 from app.pipeline.text import TesseractOcr
@@ -58,6 +59,8 @@ async def run(settings: Settings, stop: asyncio.Event) -> None:
             try:
                 if loop.time() - last_reap >= REAP_EVERY_SECONDS:
                     await processor.reap_stale()
+                    # Cuentas demo caducadas: datos, archivos y usuario (Fase 13).
+                    await purge_expired_demos(db, storage)
                     last_reap = loop.time()
                 if await processor.run_once():
                     continue  # puede haber más trabajos: sin esperar
