@@ -10,6 +10,15 @@ const decimal = z
   .regex(/^-?\d+\.\d{2}$/)
   .nullable();
 
+const invoiceStatusSchema = z.enum([
+  "pending_processing",
+  "processing",
+  "failed",
+  "needs_review",
+  "validated",
+]);
+export type InvoiceStatus = z.infer<typeof invoiceStatusSchema>;
+
 export const taxKinds = ["iva", "igic", "ipsi", "recargo_equivalencia", "irpf"] as const;
 
 const taxLineSchema = z.object({
@@ -51,7 +60,7 @@ export type InvoiceFields = z.infer<typeof fieldsSchema>;
 
 export const invoiceDetailSchema = z.object({
   id: z.uuid(),
-  status: z.enum(["pending_processing", "processing", "failed", "needs_review", "validated"]),
+  status: invoiceStatusSchema,
   updated_at: z.string(),
   validated_at: z.string().nullable(),
   supplier_id: z.uuid().nullable(),
@@ -75,6 +84,13 @@ export const invoiceDetailSchema = z.object({
     })
     .nullable(),
   alerts: z.array(alertSchema),
+  meta: z.object({
+    tags: z.array(z.string()),
+    notes: z.string().nullable(),
+    payment_status: z.enum(["pending", "paid"]),
+    effective_payment_status: z.enum(["pending", "paid", "overdue"]),
+    paid_at: z.iso.date().nullable(),
+  }),
   can_edit: z.boolean(),
   can_write: z.boolean(),
   processing_error: z.string().nullable(),
@@ -82,14 +98,65 @@ export const invoiceDetailSchema = z.object({
 
 export type InvoiceDetail = z.infer<typeof invoiceDetailSchema>;
 
-const categorySchema = z.object({
+export const categorySchema = z.object({
   id: z.uuid(),
   name: z.string(),
   color: z.string().nullable(),
   is_system: z.boolean(),
+  invoice_count: z.number().int(),
+  supplier_count: z.number().int(),
 });
 
 export type Category = z.infer<typeof categorySchema>;
+
+export const categoryRefSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  color: z.string().nullable(),
+});
+
+const listItemSchema = z.object({
+  id: z.uuid(),
+  status: invoiceStatusSchema,
+  payment_status: z.enum(["pending", "paid", "overdue"]),
+  paid_at: z.iso.date().nullable(),
+  invoice_number: z.string().nullable(),
+  issue_date: z.iso.date().nullable(),
+  due_date: z.iso.date().nullable(),
+  supplier_id: z.uuid().nullable(),
+  supplier_name: z.string().nullable(),
+  category: categoryRefSchema.nullable(),
+  total: decimal,
+  currency: z.string(),
+  tags: z.array(z.string()),
+  open_alerts: z.number().int(),
+  document_id: z.uuid().nullable(),
+  document_filename: z.string().nullable(),
+  created_at: z.string(),
+});
+
+export type InvoiceListItem = z.infer<typeof listItemSchema>;
+
+const invoicePageSchema = z.object({
+  items: z.array(listItemSchema),
+  total: z.number().int(),
+  limit: z.number().int(),
+  offset: z.number().int(),
+});
+
+export type InvoicePage = z.infer<typeof invoicePageSchema>;
+
+const historySchema = z.array(
+  z.object({
+    action: z.string(),
+    label: z.string(),
+    actor: z.enum(["you", "member", "system"]),
+    created_at: z.string(),
+    details: z.array(z.string()),
+  }),
+);
+
+export type InvoiceHistory = z.infer<typeof historySchema>;
 
 const countsSchema = z.object({
   pending_processing: z.number().int(),
@@ -186,4 +253,76 @@ export async function reopenInvoice(id: string, updatedAt: string) {
     body: JSON.stringify({ expected_updated_at: updatedAt }),
   });
   return invoiceDetailSchema.parse(await res.json());
+}
+
+/** Filtros del listado, tal como van en la URL de /facturas. */
+export type InvoiceQuery = {
+  q?: string;
+  status?: InvoiceStatus[];
+  payment?: "pending" | "paid" | "overdue";
+  category?: string;
+  supplier_id?: string;
+  tag?: string;
+  date_from?: string;
+  date_to?: string;
+  min_total?: string;
+  max_total?: string;
+  sort?: "issue_date" | "due_date" | "total" | "supplier" | "created";
+  order?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+};
+
+export async function listInvoices(query: InvoiceQuery): Promise<InvoicePage> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === "") continue;
+    if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
+    else params.set(key, String(value));
+  }
+  const res = await apiFetch(`/v1/invoices?${params}`);
+  return invoicePageSchema.parse(await res.json());
+}
+
+export async function listTags() {
+  const res = await apiFetch("/v1/invoices/tags");
+  return z.array(z.object({ tag: z.string(), count: z.number().int() })).parse(await res.json());
+}
+
+export async function getInvoiceHistory(id: string): Promise<InvoiceHistory> {
+  const res = await apiFetch(`/v1/invoices/${id}/history`);
+  return historySchema.parse(await res.json());
+}
+
+export type InvoiceDetailsPatch = {
+  tags?: string[];
+  notes?: string | null;
+  payment_status?: "pending" | "paid";
+  paid_at?: string | null;
+  category_id?: string | null;
+};
+
+export async function updateInvoiceDetails(
+  id: string,
+  patch: InvoiceDetailsPatch,
+  updatedAt: string,
+): Promise<InvoiceDetail> {
+  const res = await apiFetch(`/v1/invoices/${id}/details`, {
+    method: "PATCH",
+    body: JSON.stringify({ ...patch, expected_updated_at: updatedAt }),
+  });
+  return invoiceDetailSchema.parse(await res.json());
+}
+
+export type BulkAction = "set_category" | "add_tag" | "remove_tag" | "mark_paid" | "mark_pending";
+
+export async function bulkUpdateInvoices(body: {
+  ids: string[];
+  action: BulkAction;
+  category_id?: string | null;
+  tag?: string;
+  paid_at?: string;
+}) {
+  const res = await apiFetch("/v1/invoices/bulk", { method: "POST", body: JSON.stringify(body) });
+  return z.object({ updated: z.number().int(), skipped: z.number().int() }).parse(await res.json());
 }

@@ -59,3 +59,10 @@ export async function deleteAccount(): Promise<void> {
     body: JSON.stringify({ confirmation: "ELIMINAR" }),
   });
 }
+
+/** ¿El rol en el espacio de trabajo activo permite modificar datos? (viewer = solo lectura) */
+export async function canWriteActiveOrg(): Promise<boolean> {
+  const me = await getMe();
+  const org = me.organizations.find((o) => o.id === me.profile.default_organization_id);
+  return org !== undefined && org.role !== "viewer";
+}

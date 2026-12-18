@@ -7,7 +7,7 @@ import { UploadHistory } from "@/components/documents/upload-history";
 import { Uploader } from "@/components/documents/uploader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getMe } from "@/lib/api/me";
+import { canWriteActiveOrg } from "@/lib/api/me";
 
 export const metadata: Metadata = { title: "Subir facturas" };
 
@@ -45,14 +45,8 @@ export default function UploadPage({ searchParams }: PageProps<"/facturas/subir"
   );
 }
 
-async function canWrite() {
-  const me = await getMe();
-  const org = me.organizations.find((o) => o.id === me.profile.default_organization_id);
-  return org !== undefined && org.role !== "viewer";
-}
-
 async function UploadArea() {
-  if (await canWrite()) return <Uploader />;
+  if (await canWriteActiveOrg()) return <Uploader />;
   return (
     <p className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
       Tu rol en este espacio de trabajo es de solo lectura: puedes consultar los documentos, pero no
@@ -64,7 +58,7 @@ async function UploadArea() {
 async function History({ searchParams }: Pick<PageProps<"/facturas/subir">, "searchParams">) {
   const { pagina } = await searchParams;
   const page = Math.max(1, Number.parseInt(typeof pagina === "string" ? pagina : "1", 10) || 1);
-  return <UploadHistory page={page} canDelete={await canWrite()} />;
+  return <UploadHistory page={page} canDelete={await canWriteActiveOrg()} />;
 }
 
 function HistorySkeleton() {

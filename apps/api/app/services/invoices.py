@@ -16,7 +16,7 @@ Reglas que se aplican aquí (en el servidor, aunque la web también las muestre)
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,6 +33,7 @@ from app.db.models import (
     Supplier,
     ValidationAlert,
 )
+from app.domain.dates import local_today
 from app.domain.iban import is_valid_iban
 from app.domain.validation import (
     Alert,
@@ -46,7 +47,6 @@ from app.domain.validation import (
 )
 from app.schemas.invoices import (
     AlertOut,
-    CategoryOut,
     DocumentRef,
     EvidenceOut,
     ExtractionOut,
@@ -54,6 +54,7 @@ from app.schemas.invoices import (
     InvoiceCounts,
     InvoiceDetail,
     InvoiceDraftIn,
+    InvoiceMeta,
     InvoiceValidateIn,
     TaxLineOut,
 )
@@ -171,7 +172,7 @@ async def build_context(
             )
         )
     return ValidationContext(
-        today=date.today(), duplicates=duplicates, known_supplier_iban=known_iban
+        today=local_today(), duplicates=duplicates, known_supplier_iban=known_iban
     )
 
 
@@ -307,9 +308,28 @@ async def _detail(session: AsyncSession, org_id: uuid.UUID, invoice: Invoice) ->
         ),
         extraction=extraction,
         alerts=_alerts_out(alerts),
+        meta=meta_of(invoice),
         can_edit=invoice.status in EDITABLE and can_write,
         can_write=can_write,
         processing_error=error,
+    )
+
+
+def effective_payment_status(invoice: Invoice) -> Literal["pending", "paid", "overdue"]:
+    if invoice.payment_status == "paid":
+        return "paid"
+    if invoice.due_date is not None and invoice.due_date < local_today():
+        return "overdue"
+    return "pending"
+
+
+def meta_of(invoice: Invoice) -> InvoiceMeta:
+    return InvoiceMeta(
+        tags=list(invoice.tags or []),
+        notes=invoice.notes,
+        payment_status="paid" if invoice.payment_status == "paid" else "pending",
+        effective_payment_status=effective_payment_status(invoice),
+        paid_at=invoice.paid_at,
     )
 
 
@@ -581,16 +601,3 @@ async def counts(session: AsyncSession, user: AuthUser) -> InvoiceCounts:
         validated=by_status.get("validated", 0),
         next_review_id=next_id,
     )
-
-
-async def list_categories(session: AsyncSession, user: AuthUser) -> list[CategoryOut]:
-    org_id = await _active_org(session, user, write=False)
-    rows = await session.scalars(
-        select(Category)
-        .where(or_(Category.organization_id.is_(None), Category.organization_id == org_id))
-        .order_by(Category.name)
-    )
-    return [
-        CategoryOut(id=c.id, name=c.name, color=c.color, is_system=c.organization_id is None)
-        for c in rows
-    ]

@@ -119,13 +119,4 @@ export function sameAsExtracted(field: string, current: string, extracted: unkno
   return canonicalText(current) === canonicalText(value);
 }
 
-/** Formato de moneda a partir del texto decimal (sin pasar por coma flotante). */
-export function formatMoney(value: string, currency: string) {
-  try {
-    return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(
-      value as Intl.StringNumericLiteral,
-    );
-  } catch {
-    return `${value} ${currency}`;
-  }
-}
+export { formatMoney } from "@/lib/format";

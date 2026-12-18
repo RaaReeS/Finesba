@@ -24,7 +24,7 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 ORG_ROLES = ("owner", "admin", "member", "viewer")
@@ -138,7 +138,7 @@ class ProcessingJob(TimestampMixin, Base):
 
 
 class Invoice(TimestampMixin, Base):
-    """Columnas que usa la API; el resto (pago, etiquetas, notas…) llega en fases posteriores."""
+    """Columnas que usa la API (direcciones, descuentos y forma de pago aún no se usan)."""
 
     __tablename__ = "invoices"
 
@@ -166,6 +166,13 @@ class Invoice(TimestampMixin, Base):
     total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     supplier_id: Mapped[uuid.UUID | None]
     category_id: Mapped[uuid.UUID | None]
+    payment_status: Mapped[str] = mapped_column(
+        ENUM("pending", "paid", name="payment_status", create_type=False),
+        server_default="pending",
+    )
+    paid_at: Mapped[date_type | None] = mapped_column(Date)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")
+    notes: Mapped[str | None] = mapped_column(Text)
     validated_at: Mapped[datetime | None]
     validated_by: Mapped[uuid.UUID | None]
     created_by: Mapped[uuid.UUID | None]
@@ -199,6 +206,10 @@ class Supplier(TimestampMixin, Base):
         ),
     )
     iban: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    phone: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
     default_category_id: Mapped[uuid.UUID | None]
 
 

@@ -16,6 +16,8 @@ dependencies = [
     "pymupdf>=1.26",
     "pillow>=11.3",
     "pytesseract>=0.3.13",
+    # Zonas horarias (Windows y algunas imágenes no las traen): «hoy» es la fecha en España.
+    "tzdata>=2025.2",
 ]
 
 [project.optional-dependencies]

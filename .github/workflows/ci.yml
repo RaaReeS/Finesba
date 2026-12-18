@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.7.0  # fijada: «latest» hizo fallar el paso en las fases 4 y 5
       - name: Arrancar Supabase local
         run: |
           supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta

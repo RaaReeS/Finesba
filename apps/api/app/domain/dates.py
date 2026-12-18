@@ -2,7 +2,8 @@
 
 import re
 import unicodedata
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 MONTHS = {
     "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7,
@@ -16,6 +17,14 @@ _ISO = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
 _WORDS = re.compile(
     r"(?<!\d)(\d{1,2})\s*(?:de\s+)?([a-z]{3,10})\.?\s*(?:de\s+|del\s+)?(\d{4})(?!\d)"
 )
+
+
+MADRID = ZoneInfo("Europe/Madrid")
+
+
+def local_today() -> date:
+    """Fecha de hoy en España (península). El servidor puede estar en UTC."""
+    return datetime.now(MADRID).date()
 
 
 def _strip_accents(text: str) -> str:

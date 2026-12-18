@@ -175,6 +175,16 @@ class DocumentRef(BaseModel):
     page_count: int
 
 
+class InvoiceMeta(BaseModel):
+    """Datos de organización: se pueden cambiar aunque la factura esté confirmada."""
+
+    tags: list[str]
+    notes: str | None
+    payment_status: Literal["pending", "paid"]
+    effective_payment_status: Literal["pending", "paid", "overdue"]
+    paid_at: date | None
+
+
 class InvoiceDetail(BaseModel):
     id: uuid.UUID
     status: InvoiceStatus
@@ -185,6 +195,7 @@ class InvoiceDetail(BaseModel):
     fields: FieldsOut
     extraction: ExtractionOut | None
     alerts: list[AlertOut]
+    meta: InvoiceMeta
     can_edit: bool  # se puede editar ahora (estado editable y permiso de escritura)
     can_write: bool  # el rol permite modificar (p. ej. reabrir una factura confirmada)
     processing_error: str | None
@@ -192,13 +203,6 @@ class InvoiceDetail(BaseModel):
 
 class CheckOut(BaseModel):
     alerts: list[AlertOut]
-
-
-class CategoryOut(BaseModel):
-    id: uuid.UUID
-    name: str
-    color: str | None
-    is_system: bool
 
 
 class InvoiceCounts(BaseModel):

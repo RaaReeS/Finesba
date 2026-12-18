@@ -60,10 +60,26 @@ async function Overview() {
   }
 
   const tiles = [
-    { label: "Pendientes de revisión", value: counts.needs_review, icon: Eye },
-    { label: "Confirmadas", value: counts.validated, icon: CircleCheck },
-    { label: "En cola o procesando", value: inQueue, icon: Clock },
-    { label: "No se pudieron leer", value: counts.failed, icon: CircleAlert },
+    {
+      label: "Pendientes de revisión",
+      value: counts.needs_review,
+      icon: Eye,
+      href: "/facturas?estado=needs_review",
+    },
+    {
+      label: "Confirmadas",
+      value: counts.validated,
+      icon: CircleCheck,
+      href: "/facturas?estado=validated",
+    },
+    // Dos estados a la vez: el historial de subidas los muestra juntos.
+    { label: "En cola o procesando", value: inQueue, icon: Clock, href: "/facturas/subir" },
+    {
+      label: "No se pudieron leer",
+      value: counts.failed,
+      icon: CircleAlert,
+      href: "/facturas?estado=failed",
+    },
   ];
 
   return (
@@ -93,23 +109,28 @@ async function Overview() {
           Estado de tus facturas
         </h2>
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {tiles.map(({ label, value, icon: Icon }) => (
-            <li key={label} className="rounded-xl border bg-card p-4">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </div>
-              <p className="mt-2 text-2xl font-semibold tabular-nums">{value}</p>
+          {tiles.map(({ label, value, icon: Icon, href }) => (
+            <li key={label}>
+              <Link
+                href={href}
+                className="block h-full rounded-xl border bg-card p-4 transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </span>
+                <span className="mt-2 block text-2xl font-semibold tabular-nums">{value}</span>
+              </Link>
             </li>
           ))}
         </ul>
         <p className="text-sm text-muted-foreground">
           Los gráficos de gastos, IVA soportado y vencimientos llegarán en una próxima versión.{" "}
           <Link
-            href="/facturas/subir"
+            href="/facturas"
             className="font-medium text-foreground underline-offset-4 hover:underline"
           >
-            Ver el historial de subidas
+            Ver todas las facturas
           </Link>
         </p>
       </section>

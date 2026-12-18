@@ -76,8 +76,8 @@ test.describe("Aplicación", () => {
       "aria-current",
       "page",
     );
-    await expect(nav.getByRole("link", { name: "Facturas", exact: true })).toHaveCount(0);
-    await expect(nav.getByRole("button", { name: "Facturas", exact: true })).toHaveAttribute(
+    await expect(nav.getByRole("link", { name: "Exportar", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("button", { name: "Exportar", exact: true })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

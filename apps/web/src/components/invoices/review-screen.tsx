@@ -24,6 +24,7 @@ import {
 import { StatusBadge } from "@/components/documents/status-badge";
 import { DocumentViewer } from "@/components/invoices/document-viewer";
 import { FieldOrigin } from "@/components/invoices/field-origin";
+import { InvoiceDetails } from "@/components/invoices/invoice-details";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,9 +74,12 @@ const dateTimeFormat = new Intl.DateTimeFormat("es-ES", {
 export function ReviewScreen({
   initial,
   categories,
+  history,
 }: {
   initial: InvoiceDetail;
   categories: Category[];
+  /** Historial (componente de servidor); se actualiza con `refresh()` tras cada cambio. */
+  history: React.ReactNode;
 }) {
   const router = useRouter();
   const [detail, setDetail] = useState(initial);
@@ -148,6 +152,13 @@ export function ReviewScreen({
     setAlerts(next.alerts);
     setFieldErrors({});
     setAcknowledged(false);
+  }
+
+  function detailsSaved(next: InvoiceDetail) {
+    // Con la factura en edición solo cambia la versión (updated_at) y los datos de
+    // gestión: el borrador que se está escribiendo se respeta.
+    if (editable) setDetail(next);
+    else applyResult(next);
   }
 
   function handleFailure(result: {
@@ -275,8 +286,8 @@ export function ReviewScreen({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm text-muted-foreground">
-            <Link href="/facturas/subir" className="underline-offset-4 hover:underline">
-              Historial de subidas
+            <Link href="/facturas" className="underline-offset-4 hover:underline">
+              Facturas
             </Link>{" "}
             / Revisar factura
           </p>
@@ -438,6 +449,10 @@ export function ReviewScreen({
                 </div>
               </div>
             ) : null}
+            {detail.status !== "pending_processing" && detail.status !== "processing" ? (
+              <InvoiceDetails detail={detail} categories={categories} onSaved={detailsSaved} />
+            ) : null}
+            {history}
           </TabsContent>
         </div>
       </Tabs>

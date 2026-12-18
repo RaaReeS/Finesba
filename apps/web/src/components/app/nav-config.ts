@@ -29,10 +29,10 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Facturas",
     items: [
-      { title: "Facturas", href: "/facturas", icon: FileText, available: false },
+      { title: "Facturas", href: "/facturas", icon: FileText, available: true },
       { title: "Subir facturas", href: "/facturas/subir", icon: Upload, available: true },
-      { title: "Proveedores", href: "/proveedores", icon: Building2, available: false },
-      { title: "Categorías", href: "/categorias", icon: Tags, available: false },
+      { title: "Proveedores", href: "/proveedores", icon: Building2, available: true },
+      { title: "Categorías", href: "/categorias", icon: Tags, available: true },
       { title: "Exportar", href: "/exportar", icon: Download, available: false },
     ],
   },
@@ -42,9 +42,20 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   },
 ];
 
+/**
+ * Entrada activa del menú: la más específica que coincide con la ruta
+ * («/facturas/subir» activa «Subir facturas», no también «Facturas»).
+ */
+export function activeHref(pathname: string): string | undefined {
+  return NAV_GROUPS.flatMap((g) => g.items)
+    .filter((i) => i.available && (pathname === i.href || pathname.startsWith(`${i.href}/`)))
+    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}
+
 /** Título de cada ruta para la barra superior (migas de pan). */
 export function titleForPath(pathname: string): string {
   if (/^\/facturas\/[^/]+\/revisar$/.test(pathname)) return "Revisar factura";
+  if (/^\/proveedores\/[^/]+$/.test(pathname)) return "Proveedor";
   const all = NAV_GROUPS.flatMap((g) => g.items).sort((a, b) => b.href.length - a.href.length);
   return all.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.title ?? "";
 }

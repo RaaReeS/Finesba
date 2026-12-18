@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { signOutAction } from "@/app/(app)/actions";
 import { Logo, LogoMark } from "@/components/brand/logo";
-import { NAV_GROUPS } from "@/components/app/nav-config";
+import { activeHref, NAV_GROUPS } from "@/components/app/nav-config";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -39,6 +39,7 @@ type AppSidebarProps = {
 
 export function AppSidebar({ user, organizationName }: AppSidebarProps) {
   const pathname = usePathname();
+  const current = activeHref(pathname);
   const { setOpenMobile } = useSidebar();
 
   return (
@@ -67,7 +68,7 @@ export function AppSidebar({ user, organizationName }: AppSidebarProps) {
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => {
-                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  const active = item.href === current;
                   const Icon = item.icon;
                   if (!item.available) {
                     return (

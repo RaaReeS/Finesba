@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { z } from "zod";
 
+import { InvoiceHistory } from "@/components/invoices/invoice-history";
 import { ReviewScreen } from "@/components/invoices/review-screen";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
@@ -29,7 +30,18 @@ async function Review({ params }: Pick<PageProps<"/facturas/[id]/revisar">, "par
     listCategories(),
   ]);
   // `key`: al pasar a la siguiente factura, el formulario empieza de cero.
-  return <ReviewScreen key={invoice.id} initial={invoice} categories={categories} />;
+  return (
+    <ReviewScreen
+      key={invoice.id}
+      initial={invoice}
+      categories={categories}
+      history={
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <InvoiceHistory id={invoice.id} />
+        </Suspense>
+      }
+    />
+  );
 }
 
 function ReviewSkeleton() {

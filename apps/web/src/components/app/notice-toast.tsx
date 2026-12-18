@@ -7,6 +7,7 @@ import { toast } from "sonner";
 const NOTICES: Record<string, string> = {
   "correo-confirmado": "Correo confirmado. ¡Bienvenido a Finesba!",
   "contrasena-actualizada": "Contraseña actualizada.",
+  "proveedor-eliminado": "Proveedor eliminado. Sus facturas se conservan.",
 };
 
 /** Muestra un aviso puntual indicado en la URL (`?aviso=`) y lo elimina de la barra de direcciones. */

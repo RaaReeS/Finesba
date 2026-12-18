@@ -1,16 +1,20 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ApiError } from "@/lib/api/client";
+import { fieldErrorsFrom } from "@/lib/api/field-errors";
 import {
   checkInvoice,
   getInvoiceCounts,
   type InvoiceAlert,
   type InvoiceDetail,
+  type InvoiceDetailsPatch,
   type InvoiceDraft,
   reopenInvoice,
   saveInvoice,
+  updateInvoiceDetails,
   validateInvoice,
 } from "@/lib/api/invoices";
 
@@ -26,13 +30,6 @@ export type ActionFailure = {
 
 export type ActionResult<T> = { ok: true; data: T } | ActionFailure;
 
-const TYPE_MESSAGES: Record<string, string> = {
-  date_from_datetime_parsing: "Fecha no válida.",
-  date_parsing: "Fecha no válida.",
-  string_pattern_mismatch: "Formato no válido.",
-  uuid_parsing: "Valor no válido.",
-};
-
 const alertSchema = z.object({
   code: z.string(),
   severity: z.enum(["info", "warning", "error"]),
@@ -41,25 +38,10 @@ const alertSchema = z.object({
   details: z.record(z.string(), z.unknown()),
 });
 
-const fieldDetailSchema = z.object({
-  field: z.string(),
-  type: z.string().nullish(),
-  message: z.string().nullish(),
-});
-
 function failure(error: unknown): ActionFailure {
   if (!(error instanceof ApiError)) throw error;
   const result: ActionFailure = { ok: false, code: error.code, message: error.message };
-  if (error.code === "validation_error") {
-    result.fieldErrors = {};
-    for (const raw of error.details ?? []) {
-      const parsed = fieldDetailSchema.safeParse(raw);
-      if (!parsed.success) continue;
-      const field = parsed.data.field.replace(/^body\./, "");
-      result.fieldErrors[field] =
-        parsed.data.message || TYPE_MESSAGES[parsed.data.type ?? ""] || "Valor no válido.";
-    }
-  }
+  result.fieldErrors = fieldErrorsFrom(error);
   if (error.code === "invoice_has_errors" || error.code === "warnings_not_acknowledged") {
     result.alerts = z
       .array(alertSchema)
@@ -91,7 +73,9 @@ export async function saveInvoiceAction(
 ): Promise<ActionResult<InvoiceDetail>> {
   if (!z.uuid().safeParse(id).success) return invalid;
   try {
-    return { ok: true, data: await saveInvoice(id, draft, updatedAt) };
+    const data = await saveInvoice(id, draft, updatedAt);
+    refresh(); // actualiza el historial
+    return { ok: true, data };
   } catch (error) {
     return failure(error);
   }
@@ -107,6 +91,7 @@ export async function validateInvoiceAction(
   try {
     const invoice = await validateInvoice(id, draft, updatedAt, acknowledgeWarnings);
     const counts = await getInvoiceCounts();
+    refresh();
     return { ok: true, data: { invoice, nextReviewId: counts.next_review_id } };
   } catch (error) {
     return failure(error);
@@ -119,7 +104,33 @@ export async function reopenInvoiceAction(
 ): Promise<ActionResult<InvoiceDetail>> {
   if (!z.uuid().safeParse(id).success) return invalid;
   try {
-    return { ok: true, data: await reopenInvoice(id, updatedAt) };
+    const data = await reopenInvoice(id, updatedAt);
+    refresh();
+    return { ok: true, data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+const detailsSchema = z.object({
+  tags: z.array(z.string().max(60)).max(40).optional(),
+  notes: z.string().max(4000).nullable().optional(),
+  payment_status: z.enum(["pending", "paid"]).optional(),
+  paid_at: z.iso.date().nullable().optional(),
+  category_id: z.uuid().nullable().optional(),
+});
+
+export async function updateDetailsAction(
+  id: string,
+  patch: InvoiceDetailsPatch,
+  updatedAt: string,
+): Promise<ActionResult<InvoiceDetail>> {
+  const parsed = detailsSchema.safeParse(patch);
+  if (!z.uuid().safeParse(id).success || !parsed.success) return invalid;
+  try {
+    const data = await updateInvoiceDetails(id, parsed.data, updatedAt);
+    refresh();
+    return { ok: true, data };
   } catch (error) {
     return failure(error);
   }
