@@ -60,6 +60,7 @@ function summaryText(summary: InvoiceSummary) {
 }
 
 const IN_PROGRESS = new Set(["pending_processing", "processing"]);
+const REVIEWABLE = new Set(["needs_review", "failed", "validated"]);
 
 export async function UploadHistory({ page, canDelete }: { page: number; canDelete: boolean }) {
   const data = await listDocuments((page - 1) * PAGE_SIZE, PAGE_SIZE);
@@ -142,7 +143,22 @@ export async function UploadHistory({ page, canDelete }: { page: number; canDele
                     <StatusBadge status={doc.status} />
                   </TableCell>
                   <TableCell className="pr-4">
-                    <div className="flex justify-end gap-0.5">
+                    <div className="flex items-center justify-end gap-0.5">
+                      {doc.invoice_id && doc.status && REVIEWABLE.has(doc.status) ? (
+                        <Button
+                          asChild
+                          size="sm"
+                          variant={doc.status === "validated" ? "ghost" : "outline"}
+                          className="mr-1"
+                        >
+                          <Link
+                            href={`/facturas/${doc.invoice_id}/revisar`}
+                            aria-label={`${doc.status === "validated" ? "Ver" : "Revisar"} ${doc.original_filename}`}
+                          >
+                            {doc.status === "validated" ? "Ver" : "Revisar"}
+                          </Link>
+                        </Button>
+                      ) : null}
                       {canDelete && doc.status === "failed" ? (
                         <RetryDocumentButton id={doc.id} filename={doc.original_filename} />
                       ) : null}

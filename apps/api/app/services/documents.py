@@ -25,6 +25,7 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.security import AuthUser
 from app.db.models import Document, Invoice, ProcessingJob, Profile
 from app.domain.files import FileLimits, clean_filename, inspect_file
+from app.pipeline.render import PageCache, render_page
 from app.schemas.documents import (
     DocumentOut,
     DocumentPage,
@@ -327,3 +328,36 @@ async def delete_document(
         await storage.remove([path])
     except StorageUnavailableError:
         logger.error("Archivo huérfano tras borrar el documento", extra={"document": str(doc.id)})
+
+
+class PageNotFoundError(NotFoundError):
+    message = "La página no existe."
+
+
+async def page_image(
+    session: AsyncSession,
+    storage: StorageClient,
+    cache: PageCache,
+    user: AuthUser,
+    document_id: uuid.UUID,
+    *,
+    page: int,
+    zoom: int,
+) -> bytes:
+    """Imagen JPEG de una página. Se comprueba el acceso antes de mirar la caché."""
+    org_id = await _active_org(session, user, write=False)
+    doc = await _get_document(session, org_id, document_id)
+    if not 1 <= page <= (doc.page_count or 1):
+        raise PageNotFoundError()
+    # La ruta incluye la organización y un UUID: la clave no se puede compartir entre cuentas.
+    key = (doc.storage_path, page, zoom)
+    cached = cache.get(key)
+    if cached is not None:
+        return cached
+    data = await storage.download(doc.storage_path)
+    try:
+        image = await asyncio.to_thread(render_page, data, doc.mime_type, page, zoom)
+    except IndexError as exc:
+        raise PageNotFoundError() from exc
+    cache.put(key, image)
+    return image

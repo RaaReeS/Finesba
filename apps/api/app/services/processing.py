@@ -21,16 +21,18 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import text, update
+from sqlalchemy import delete, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.db.models import ExtractionRecord, Invoice
+from app.db.models import ExtractionRecord, Invoice, InvoiceTax
 from app.db.session import Database
+from app.domain.validation import InvoiceValues, TaxValues
 from app.extraction.rules import RulesExtractor
 from app.extraction.schema import ExtractionResult, enforce_evidence
 from app.pipeline.text import DocumentText, DocumentUnreadableError, OcrEngine, extract_text
 from app.services import audit
+from app.services.invoices import compute_alerts, store_alerts
 from app.storage.client import StorageClient
 
 logger = logging.getLogger(__name__)
@@ -230,25 +232,33 @@ class Processor:
                 .returning(Invoice.id)
             )
             if invoice_id is not None:
-                # Solo líneas completas (la tabla exige base y cuota). Las incompletas
-                # quedan en `extraction_results.data` para la pantalla de revisión.
                 await session.execute(
-                    text(
-                        "delete from invoice_taxes where invoice_id = :i and organization_id = :o"
-                    ),
-                    {"i": invoice_id, "o": job.organization_id},
+                    delete(InvoiceTax).where(
+                        InvoiceTax.invoice_id == invoice_id,
+                        InvoiceTax.organization_id == job.organization_id,
+                    )
                 )
-                complete = [t for t in data.taxes if t.base is not None and t.amount is not None]
-                for tax in complete:
-                    await session.execute(
-                        text(
-                            "insert into invoice_taxes "
-                            "(organization_id, invoice_id, kind, rate, base, amount) "
-                            "values (:o, :i, :k, :r, :b, :a)"
-                        ),
-                        {"o": job.organization_id, "i": invoice_id, "k": tax.kind, "r": tax.rate,
-                         "b": tax.base, "a": tax.amount},
-                    )  # fmt: skip
+                # La tabla exige la cuota; la base puede faltar (la completa quien revisa).
+                lines = [t for t in data.taxes if t.amount is not None]
+                session.add_all(
+                    InvoiceTax(
+                        organization_id=job.organization_id,
+                        invoice_id=invoice_id,
+                        position=i,
+                        kind=t.kind,
+                        rate=t.rate,
+                        base=t.base,
+                        amount=t.amount,
+                    )
+                    for i, t in enumerate(lines)
+                )
+                await session.flush()
+                draft = InvoiceValues(
+                    **{k: v for k, v in values.items() if k in InvoiceValues.__dataclass_fields__},
+                    taxes=tuple(TaxValues(t.kind, t.rate, t.base, t.amount) for t in lines),
+                )
+                alerts = await compute_alerts(session, job.organization_id, invoice_id, draft)
+                await store_alerts(session, job.organization_id, invoice_id, alerts)
             await session.execute(
                 text(
                     "update processing_jobs set status = 'succeeded', finished_at = now(), "

@@ -10,13 +10,16 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly requestId?: string,
+    readonly details?: unknown[],
   ) {
     super(message);
     this.name = "ApiError";
   }
 }
 
-type ApiErrorBody = { error?: { code?: string; message?: string; request_id?: string } };
+type ApiErrorBody = {
+  error?: { code?: string; message?: string; request_id?: string; details?: unknown[] };
+};
 
 /**
  * Llama al API de Finesba en nombre del usuario actual.
@@ -53,6 +56,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
       body.error?.code ?? "http_error",
       body.error?.message ?? "Se ha producido un error inesperado.",
       body.error?.request_id,
+      body.error?.details,
     );
   }
   return response;

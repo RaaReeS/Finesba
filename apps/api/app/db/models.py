@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    Computed,
     Date,
     DateTime,
     ForeignKey,
@@ -137,7 +138,7 @@ class ProcessingJob(TimestampMixin, Base):
 
 
 class Invoice(TimestampMixin, Base):
-    """Columnas que usa la API; el resto (categoría, pago, notas…) llega en fases posteriores."""
+    """Columnas que usa la API; el resto (pago, etiquetas, notas…) llega en fases posteriores."""
 
     __tablename__ = "invoices"
 
@@ -163,7 +164,70 @@ class Invoice(TimestampMixin, Base):
     tax_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     withholding_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    supplier_id: Mapped[uuid.UUID | None]
+    category_id: Mapped[uuid.UUID | None]
+    validated_at: Mapped[datetime | None]
+    validated_by: Mapped[uuid.UUID | None]
     created_by: Mapped[uuid.UUID | None]
+
+
+class InvoiceTax(TimestampMixin, Base):
+    __tablename__ = "invoice_taxes"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    invoice_id: Mapped[uuid.UUID]
+    position: Mapped[int] = mapped_column(Integer, server_default="0")
+    kind: Mapped[str] = mapped_column(Text)
+    rate: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    base: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))  # puede faltar en el borrador
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+
+
+class Supplier(TimestampMixin, Base):
+    __tablename__ = "suppliers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    name: Mapped[str] = mapped_column(Text)
+    tax_id: Mapped[str | None] = mapped_column(Text)
+    # Columna generada en PostgreSQL: SQLAlchemy nunca la escribe.
+    normalized_tax_id: Mapped[str | None] = mapped_column(
+        Text,
+        Computed(
+            "nullif(upper(regexp_replace(tax_id, '[^A-Za-z0-9]', '', 'g')), '')", persisted=True
+        ),
+    )
+    iban: Mapped[str | None] = mapped_column(Text)
+    default_category_id: Mapped[uuid.UUID | None]
+
+
+class Category(TimestampMixin, Base):
+    __tablename__ = "categories"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID | None]  # None = categoría común del sistema
+    name: Mapped[str] = mapped_column(Text)
+    slug: Mapped[str] = mapped_column(Text)
+    color: Mapped[str | None] = mapped_column(Text)
+
+
+class ValidationAlert(Base):
+    __tablename__ = "validation_alerts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    organization_id: Mapped[uuid.UUID]
+    invoice_id: Mapped[uuid.UUID]
+    code: Mapped[str] = mapped_column(Text)
+    severity: Mapped[str] = mapped_column(
+        ENUM("info", "warning", "error", name="alert_severity", create_type=False)
+    )
+    field: Mapped[str | None] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    resolved_at: Mapped[datetime | None]
+    resolved_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class ExtractionRecord(Base):

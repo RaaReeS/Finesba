@@ -595,13 +595,17 @@ def main() -> None:
             pdf = canvas.save(OUT_DOCS / f"{name}.pdf")
             truth = expected(inv)
             (OUT_EXPECTED / f"{name}.pdf.json").write_text(
-                json.dumps(truth, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                newline="\n",
+                data=json.dumps(truth, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
             )
             if variant == 0:  # una versión escaneada de cada plantilla
                 ext = scans[template]
                 scan(pdf, OUT_DOCS / f"{name}-escaneo.{ext}", ext)
                 (OUT_EXPECTED / f"{name}-escaneo.{ext}.json").write_text(
-                    json.dumps(truth, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                    newline="\n",
+                    data=json.dumps(truth, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
                 )
     for template, draw in CONTROL_TEMPLATES.items():
         for _ in range(2):
@@ -612,7 +616,9 @@ def main() -> None:
             name = f"{index:03d}-{template}"
             canvas.save(OUT_DOCS / f"{name}.pdf")
             (OUT_EXPECTED / f"{name}.pdf.json").write_text(
-                json.dumps(expected(inv), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                newline="\n",
+                data=json.dumps(expected(inv), ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
             )
     print(f"{len(list(OUT_DOCS.iterdir()))} documentos generados en {OUT_DOCS}")
 

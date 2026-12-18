@@ -22,6 +22,7 @@ from app.core.config import Settings
 from app.core.security import AuthUser
 from app.db.session import Database
 from app.main import create_app
+from app.storage.client import StorageClient, storage_from_settings
 from tests.conftest import make_settings
 
 # Lee apps/api/.env como respaldo, sin modificar os.environ (no contamina otros tests).
@@ -154,3 +155,11 @@ async def db() -> AsyncIterator[Database]:
     database.connect()
     yield database
     await database.disconnect()
+
+
+@pytest.fixture
+async def storage() -> AsyncIterator[StorageClient]:
+    client = storage_from_settings(integration_settings())
+    assert client is not None
+    yield client
+    await client.aclose()

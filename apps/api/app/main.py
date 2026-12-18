@@ -10,13 +10,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import documents, health, me
+from app.api.routes import documents, health, invoices, me
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
 from app.core.security import JwksCache, TokenVerifier
 from app.db.session import Database
+from app.pipeline.render import PageCache
 from app.storage.client import storage_from_settings
 
 
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = db
     app.state.storage = None  # se crea en el arranque (lifespan)
+    app.state.page_cache = PageCache()
     app.state.token_verifier = build_token_verifier(settings)
 
     app.add_middleware(
@@ -63,6 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
     app.include_router(health.router)
     app.include_router(me.router)
+    app.include_router(invoices.router)
     app.include_router(documents.router)
     return app
 

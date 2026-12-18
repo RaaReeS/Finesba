@@ -4,7 +4,7 @@ import uuid
 from typing import Annotated
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Header, Query, Request, status
+from fastapi import APIRouter, Header, Path, Query, Request, Response, status
 
 from app.api.deps import CurrentUser, SettingsDep, Storage, UserSession
 from app.core.errors import AppError
@@ -116,3 +116,29 @@ async def reprocess_document(
     document_id: uuid.UUID, user: CurrentUser, session: UserSession
 ) -> DocumentOut:
     return await documents.reprocess_document(session, user, document_id)
+
+
+@router.get(
+    "/{document_id}/pages/{page}",
+    summary="Imagen de una página (visor de la revisión)",
+    response_class=Response,
+    responses={200: {"content": {"image/jpeg": {}}}},
+)
+async def document_page(
+    document_id: uuid.UUID,
+    page: Annotated[int, Path(ge=1, le=500)],
+    request: Request,
+    user: CurrentUser,
+    session: UserSession,
+    storage: Storage,
+    zoom: Annotated[int, Query(ge=1, le=2)] = 1,
+) -> Response:
+    image = await documents.page_image(
+        session, storage, request.app.state.page_cache, user, document_id, page=page, zoom=zoom
+    )
+    # Privada: nunca en cachés compartidas. El navegador puede reutilizarla 10 min.
+    return Response(
+        content=image,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=600"},
+    )

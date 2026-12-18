@@ -1,7 +1,7 @@
 """Procesamiento con la cola real: subida → worker → factura pendiente de revisión."""
 
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import Callable
 from pathlib import Path
 
 import pymupdf
@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from app.db.session import Database
 from app.services.processing import Processor
-from app.storage.client import StorageClient, storage_from_settings
+from app.storage.client import StorageClient
 from tests.factories import make_image
 from tests.integration.conftest import SbUser, integration_settings
 from tests.integration.test_documents_api import upload
@@ -55,14 +55,6 @@ def invoice_pdf() -> bytes:
     writer.write_text(page)  # type: ignore[no-untyped-call]
     data: bytes = document.tobytes()  # type: ignore[no-untyped-call]
     return data
-
-
-@pytest.fixture
-async def storage() -> AsyncIterator[StorageClient]:
-    client = storage_from_settings(integration_settings())
-    assert client is not None
-    yield client
-    await client.aclose()
 
 
 def processor(db: Database, storage: object, ocr: object) -> Processor:

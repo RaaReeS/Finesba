@@ -92,14 +92,22 @@ async def _app_error_handler(_: Request, exc: Exception) -> JSONResponse:
     )
 
 
+def _validation_detail(err: Any) -> dict[str, Any]:
+    detail: dict[str, Any] = {
+        "field": ".".join(str(p) for p in err.get("loc", ())),
+        "type": err.get("type"),
+    }
+    # Los mensajes de nuestros validadores son textos fijos en español (sin el valor).
+    if err.get("type") == "value_error":
+        detail["message"] = str(err.get("ctx", {}).get("error", ""))
+    return detail
+
+
 async def _validation_handler(_: Request, exc: Exception) -> JSONResponse:
     exc = cast(RequestValidationError, exc)
     # Solo devolvemos ubicación y tipo de error: nunca el valor recibido,
     # que podría contener datos personales.
-    details = [
-        {"field": ".".join(str(p) for p in err.get("loc", ())), "type": err.get("type")}
-        for err in exc.errors()
-    ]
+    details = [_validation_detail(err) for err in exc.errors()]
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
         content=error_body("validation_error", "Algunos datos no son válidos.", details),

@@ -68,3 +68,47 @@ def parse_percentage(raw: str) -> Decimal | None:
         return Decimal(raw.replace(",", ".").strip()).quantize(CENT)
     except InvalidOperation:
         return None
+
+
+_USER_THOUSANDS_DOT = re.compile(r"^\d{1,3}(\.\d{3})+$")
+_USER_THOUSANDS_COMMA = re.compile(r"^\d{1,3}(,\d{3})+$")
+
+
+def parse_user_amount(raw: str) -> Decimal:
+    """Importe escrito por una persona en un formulario. Más estricto que `parse_amount`.
+
+    Admite "1234,56", "1.234,56", "1234.56", "1,234.56", "-12,5" y "1.234" (miles).
+    Rechaza (ValueError) lo ambiguo o con más de dos decimales: nunca redondea en silencio.
+    """
+    text = raw.strip().replace("€", "").replace("EUR", "").replace(" ", "").replace(" ", "")
+    negative = text.startswith("-")
+    text = text.removeprefix("-")
+    if not text or not re.fullmatch(r"[\d.,]+", text):
+        raise ValueError("No es un importe válido.")
+    if "," in text and "." in text:
+        decimal_sep = "," if text.rfind(",") > text.rfind(".") else "."
+        integer, decimals = text.rsplit(decimal_sep, 1)
+        thousands = "." if decimal_sep == "," else ","
+        if not re.fullmatch(r"\d{1,3}(" + re.escape(thousands) + r"\d{3})*", integer):
+            raise ValueError("Separadores de miles mal colocados.")
+        integer = integer.replace(thousands, "")
+    elif "," in text:
+        if _USER_THOUSANDS_COMMA.match(text) and text.count(",") > 1:
+            integer, decimals = text.replace(",", ""), ""
+        else:
+            integer, _, decimals = text.rpartition(",")
+    elif "." in text:
+        if _USER_THOUSANDS_DOT.match(text):
+            integer, decimals = text.replace(".", ""), ""
+        else:
+            integer, _, decimals = text.rpartition(".")
+    else:
+        integer, decimals = text, ""
+    if not integer.isdigit() or (decimals and not decimals.isdigit()):
+        raise ValueError("No es un importe válido.")
+    if len(decimals) > 2:
+        raise ValueError("Como máximo dos decimales.")
+    value = Decimal(f"{integer}.{decimals or '0'}")
+    if value >= Decimal("1e12"):
+        raise ValueError("El importe es demasiado grande.")
+    return round_money(-value if negative else value)

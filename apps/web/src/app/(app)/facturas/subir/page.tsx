@@ -19,15 +19,15 @@ export default function UploadPage({ searchParams }: PageProps<"/facturas/subir"
         title="Subir facturas"
         description="Sube tus facturas en PDF o en foto. Puedes subir varias a la vez."
       />
-      {/* Aviso honesto: la lectura automática funciona, pero puede fallar y aún no hay revisión. */}
+      {/* Aviso honesto: la lectura puede fallar; solo cuenta lo que una persona confirma. */}
       <Alert>
         <Info aria-hidden="true" />
-        <AlertTitle>Los datos leídos son un borrador</AlertTitle>
+        <AlertTitle>Revisa cada factura antes de que cuente</AlertTitle>
         <AlertDescription>
           Finesba lee el texto de cada documento en sus propios servidores, sin enviarlo a servicios
-          externos, y propone proveedor, fechas e importes. La lectura puede equivocarse o dejar
-          campos vacíos: todo queda pendiente de revisión. La pantalla para revisar y confirmar cada
-          factura llegará en la próxima versión.
+          externos, y propone los datos. La lectura puede equivocarse o dejar campos vacíos: pulsa
+          «Revisar», compáralos con el documento y confírmalos. Solo las facturas confirmadas
+          cuentan en tus datos.
         </AlertDescription>
       </Alert>
       <Suspense fallback={<Skeleton className="h-52 w-full rounded-xl" />}>

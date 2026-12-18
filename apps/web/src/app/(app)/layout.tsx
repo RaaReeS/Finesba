@@ -33,7 +33,10 @@ async function AppShell({ children }: { children: React.ReactNode }) {
       />
       <SidebarInset id="contenido">
         <AppTopbar />
-        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">{children}</div>
+        {/* Las pantallas que lo necesitan (revisión: documento + formulario) usan más ancho. */}
+        <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 has-[[data-layout=wide]]:max-w-[1600px] sm:px-6">
+          {children}
+        </div>
       </SidebarInset>
       <ThemeSync theme={me.settings.theme} />
       <Suspense>

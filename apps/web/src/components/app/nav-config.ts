@@ -44,6 +44,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 
 /** Título de cada ruta para la barra superior (migas de pan). */
 export function titleForPath(pathname: string): string {
+  if (/^\/facturas\/[^/]+\/revisar$/.test(pathname)) return "Revisar factura";
   const all = NAV_GROUPS.flatMap((g) => g.items).sort((a, b) => b.href.length - a.href.length);
   return all.find((i) => pathname === i.href || pathname.startsWith(`${i.href}/`))?.title ?? "";
 }

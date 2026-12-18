@@ -39,14 +39,14 @@ export const FEATURES: Feature[] = [
     title: "Cada dato con su origen",
     description:
       "Junto a cada campo verás el fragmento exacto del documento del que sale. Si un dato no aparece en la factura, se queda vacío: nunca se inventa.",
-    status: "in_progress",
+    status: "available",
   },
   {
     icon: Calculator,
     title: "Comprobaciones fiscales",
     description:
-      "Verifica que base, IVA, retenciones y total cuadran, que el NIF o CIF tiene un formato válido y detecta duplicados y cambios de IBAN de un proveedor.",
-    status: "in_progress",
+      "Verifica que base, IVA, retenciones y total cuadran, que el NIF o CIF tiene un formato válido y detecta posibles duplicados y cambios de IBAN de un proveedor. Tú decides: nada se confirma sin revisión.",
+    status: "available",
   },
   {
     icon: ChartColumn,

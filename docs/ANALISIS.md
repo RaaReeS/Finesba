@@ -172,10 +172,12 @@ sequenceDiagram
     K->>Q: Guarda extraction_results, borrador de la factura → "pendiente de revisión"
     Note over K,Q: Fallo permanente (ilegible, sin OCR) → "failed"<br/>Fallo temporal → reintento a los 30/60/120 s
     W->>A: Consulta estado (refresco cada 3 s mientras hay documentos en cola)
-    Note over U,A: Fase 6: validación determinista (Decimal) de sumas, IVA, NIF/CIF, duplicados…
-    U->>W: Revisa, corrige y confirma
-    W->>A: POST /v1/invoices/{id}/confirm
-    A->>A: Revalida, crea/vincula proveedor, guarda definitivamente, audita
+    K->>Q: Calcula y guarda las alertas (validación determinista con Decimal)
+    U->>W: Abre la revisión: documento (imágenes de página) + formulario con el origen de cada dato
+    W->>A: POST /v1/invoices/{id}/check al escribir (sin guardar) → alertas en vivo
+    U->>W: Corrige, reconoce los avisos y confirma
+    W->>A: POST /v1/invoices/{id}/validate (con expected_updated_at)
+    A->>A: Revalida (errores → 422, avisos sin reconocer → 409), crea/vincula proveedor, confirma, audita
 ```
 
 Reglas de la extracción:
