@@ -1,7 +1,7 @@
 # Finesba · Análisis de requisitos y arquitectura
 
 > Documento vivo. Recoge las decisiones técnicas y el plan de desarrollo.
-> Última revisión: Fase 9 (diciembre de 2026).
+> Última revisión: Fase 10 (diciembre de 2026).
 
 ## 1. Arquitectura propuesta
 
@@ -241,7 +241,9 @@ Cada fase termina con: tests ejecutados, verificación manual, lista de archivos
 | OCR | Tesseract (local) | — |
 | IA | Reglas (local) · Ollama (local, requiere ~8 GB RAM para un modelo de 7-8B) | OpenAI/Gemini: céntimos de euro por factura con modelos pequeños; se registrará el coste por llamada y habrá límite mensual configurable |
 
-No se contratará ni activará ningún servicio de pago. Antes de la Fase 10 se presentarán los precios vigentes de cada API.
+No se contratará ni activará ningún servicio de pago.
+
+**Precios de las APIs de IA (consultados en diciembre de 2026, Fase 10).** Las fuentes consultadas no coinciden entre sí, así que solo se da un orden de magnitud. Los modelos pequeños de OpenAI y los Flash de Gemini cuestan del orden de 0,25–1,50 $ por millón de tokens de entrada y 2–7,50 $ por millón de salida. Una factura típica (unos 2.000 tokens de entrada y 500 de salida) cuesta entre 0,1 y 0,7 céntimos. Comprueba los precios vigentes en las páginas oficiales ([OpenAI](https://developers.openai.com/api/docs/pricing), [Gemini](https://ai.google.dev/gemini-api/docs/pricing)) y ponlos en `OPENAI_EUR_PER_MTOK_*` / `GEMINI_EUR_PER_MTOK_*`. Sin precios, el servidor no ofrece esos proveedores. **Alternativa gratuita:** reglas (por defecto) u Ollama en local.
 
 ## 8. Riesgos y limitaciones
 

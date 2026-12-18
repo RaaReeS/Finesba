@@ -77,6 +77,8 @@ export const invoiceDetailSchema = z.object({
     .object({
       provider: z.string(),
       model: z.string().nullable(),
+      requested_provider: z.string().nullable().default(null),
+      fallback_reason: z.string().nullable().default(null),
       text_source: z.enum(["pdf_text", "ocr", "mixed"]),
       created_at: z.string(),
       values: z.record(z.string(), z.unknown()),

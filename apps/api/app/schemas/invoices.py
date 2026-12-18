@@ -162,6 +162,9 @@ class ExtractionOut(BaseModel):
 
     provider: str
     model: str | None
+    # Lo que eligió la persona y, si no se pudo usar, por qué se leyó con reglas.
+    requested_provider: str | None = None
+    fallback_reason: str | None = None
     text_source: Literal["pdf_text", "ocr", "mixed"]
     created_at: datetime
     values: dict[str, Any]

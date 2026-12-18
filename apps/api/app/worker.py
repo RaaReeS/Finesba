@@ -15,9 +15,13 @@ import os
 import signal
 import socket
 
+import httpx2 as httpx
+
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.extraction.llm.clients import LlmClient, ProviderId
+from app.extraction.llm.providers import build_client, catalog
 from app.pipeline.text import TesseractOcr
 from app.services.processing import Processor
 from app.storage.client import storage_from_settings
@@ -38,8 +42,15 @@ async def run(settings: Settings, stop: asyncio.Event) -> None:
     if not TesseractOcr.available():
         logger.warning("Tesseract no está instalado: los escaneos fallarán con 'ocr_unavailable'")
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
-    processor = Processor(db, storage, settings, ocr, worker_id)
-    logger.info("Worker iniciado", extra={"worker": worker_id})
+    # Un cliente HTTP compartido para los proveedores de IA (conexiones reutilizadas).
+    http = httpx.AsyncClient(follow_redirects=False)
+
+    def llm(provider: ProviderId) -> LlmClient:
+        return build_client(provider, settings, http)
+
+    processor = Processor(db, storage, settings, ocr, worker_id, llm=llm)
+    providers = [p.id for p in catalog(settings).values() if p.configured]
+    logger.info("Worker iniciado", extra={"worker": worker_id, "ai_providers": providers})
     loop = asyncio.get_running_loop()
     last_reap = 0.0
     try:
@@ -56,6 +67,7 @@ async def run(settings: Settings, stop: asyncio.Event) -> None:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=settings.worker_poll_seconds)
     finally:
+        await http.aclose()
         await storage.aclose()
         await db.disconnect()
         logger.info("Worker detenido")

@@ -257,4 +257,10 @@ class ExtractionRecord(Base):
     data: Mapped[dict[str, Any]]
     evidence: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
     duration_ms: Mapped[int | None] = mapped_column(Integer)
+    input_tokens: Mapped[int | None] = mapped_column(Integer)
+    output_tokens: Mapped[int | None] = mapped_column(Integer)
+    cost_eur: Mapped[Decimal] = mapped_column(Numeric(10, 6), server_default="0")
+    # Proveedor elegido por la persona y, si no se pudo usar, por qué (Fase 10).
+    requested_provider: Mapped[str | None] = mapped_column(Text)
+    fallback_reason: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

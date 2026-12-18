@@ -11,6 +11,12 @@ Ciclo de un trabajo (`processing_jobs`):
 La reserva usa `FOR UPDATE SKIP LOCKED`: varios workers pueden consumir la misma
 cola sin bloquearse ni procesar dos veces el mismo trabajo.
 
+Lectura de un documento: texto (PDF u OCR) → reglas → si la persona que lo subió
+eligió un modelo de IA (y, si es externo, dio su consentimiento), y no se superan
+los límites de la organización, el modelo lee la factura y las reglas completan
+los huecos. Si el modelo falla, se usan las reglas y se anota el motivo: la
+factura nunca se queda sin leer por culpa de un servicio externo.
+
 El worker usa la conexión privilegiada (no hay usuario en la petición), así que
 todas las consultas filtran explícitamente por organización y documento.
 """
@@ -19,7 +25,11 @@ import asyncio
 import logging
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
+from datetime import time as dt_time
+from decimal import Decimal
 
 from sqlalchemy import delete, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +37,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.db.models import ExtractionRecord, Invoice, InvoiceTax
 from app.db.session import Database
+from app.domain.dates import MADRID, local_today
 from app.domain.validation import InvoiceValues, TaxValues
+from app.extraction.llm.clients import LlmClient, LlmError, ProviderId
+from app.extraction.llm.extractor import SYSTEM_PROMPT, extract_with_llm, merge
+from app.extraction.llm.providers import (
+    AiProvider,
+    ProviderInfo,
+    catalog,
+    cost_eur,
+    estimate_cost,
+)
 from app.extraction.rules import RulesExtractor
 from app.extraction.schema import ExtractionResult, enforce_evidence
 from app.pipeline.text import DocumentText, DocumentUnreadableError, OcrEngine, extract_text
@@ -82,21 +102,31 @@ class ClaimedJob:
     max_attempts: int
 
 
+# Crea el cliente de un proveedor configurado (en tests, uno simulado).
+LlmFactory = Callable[[ProviderId], LlmClient]
+
+
 @dataclass(frozen=True)
 class Analysis:
     document: DocumentText
     result: ExtractionResult
     duration_ms: int
+    requested_provider: AiProvider = "rules"
+    fallback_reason: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+    cost_eur: Decimal = Decimal(0)
 
 
-def analyze(data: bytes, mime_type: str, ocr: OcrEngine, settings: Settings) -> Analysis:
-    """Texto + extracción + verificación de evidencias. Código síncrono (CPU)."""
-    started = time.perf_counter()
+def read_with_rules(
+    data: bytes, mime_type: str, ocr: OcrEngine, settings: Settings
+) -> tuple[DocumentText, ExtractionResult]:
+    """Texto + extracción por reglas + verificación de evidencias. Síncrono (CPU)."""
     document = extract_text(
         data, mime_type, ocr, max_ocr_pages=settings.ocr_max_pages, dpi=settings.ocr_dpi
     )
     result = enforce_evidence(RulesExtractor().extract(document), document.numbered_lines())
-    return Analysis(document, result, round((time.perf_counter() - started) * 1000))
+    return document, result
 
 
 class Processor:
@@ -107,12 +137,14 @@ class Processor:
         settings: Settings,
         ocr: OcrEngine,
         worker_id: str,
+        llm: LlmFactory | None = None,
     ) -> None:
         self.db = db
         self.storage = storage
         self.settings = settings
         self.ocr = ocr
         self.worker_id = worker_id
+        self.llm = llm  # None: solo reglas
 
     async def reap_stale(self) -> int:
         async with self.db.admin_session() as session:
@@ -176,13 +208,19 @@ class Processor:
                 return
             data = await self.storage.download(row.storage_path)
             analysis = await asyncio.wait_for(
-                asyncio.to_thread(analyze, data, row.mime_type, self.ocr, self.settings),
+                self.analyze(job, data, row.mime_type),
                 timeout=self.settings.worker_job_timeout_seconds,
             )
             await self._save(job, analysis)
             logger.info(
                 "Documento procesado",
-                extra={**log, "ms": analysis.duration_ms, "source": analysis.document.source},
+                extra={
+                    **log,
+                    "ms": analysis.duration_ms,
+                    "source": analysis.document.source,
+                    "provider": analysis.result.provider,
+                    "fallback": analysis.fallback_reason,
+                },
             )
         except DocumentUnreadableError as exc:
             logger.info("Documento ilegible", extra={**log, "code": exc.code})
@@ -191,6 +229,105 @@ class Processor:
             logger.exception("Error al procesar el documento", extra=log, exc_info=exc)
             code = "timeout" if isinstance(exc, TimeoutError) else "processing_error"
             await self._fail(job, code, GENERIC_FAILURE, retry=True)
+
+    async def analyze(self, job: ClaimedJob, data: bytes, mime_type: str) -> Analysis:
+        started = time.perf_counter()
+        document, rules = await asyncio.to_thread(
+            read_with_rules, data, mime_type, self.ocr, self.settings
+        )
+
+        def elapsed() -> int:
+            return round((time.perf_counter() - started) * 1000)
+
+        def with_rules(requested: AiProvider, reason: str | None) -> Analysis:
+            return Analysis(document, rules, elapsed(), requested, reason)
+
+        requested, info, reason = await self._choice(job)
+        if info is None or self.llm is None:
+            return with_rules(requested, reason)
+        prompt_chars = len(SYSTEM_PROMPT) + min(
+            len(document.text), self.settings.ai_max_input_chars
+        )
+        reason = await self._limits(job.organization_id, info, prompt_chars)
+        if reason:
+            return with_rules(requested, reason)
+        try:
+            llm = await extract_with_llm(
+                self.llm(info.id), document, max_chars=self.settings.ai_max_input_chars
+            )
+        except LlmError as exc:
+            # Sin detalles del error en la factura: pueden incluir datos de la respuesta.
+            logger.warning(
+                "El proveedor de IA falló; se leen con reglas",
+                extra={"job": str(job.id), "provider": info.id, "reason": exc.reason},
+            )
+            return with_rules(requested, exc.reason)
+        # Si el proveedor no informa de los tokens, se cobra la estimación máxima.
+        input_tokens = llm.input_tokens
+        output_tokens = llm.output_tokens
+        cost = (
+            cost_eur(info, input_tokens, output_tokens)
+            if input_tokens is not None and output_tokens is not None
+            else estimate_cost(info, llm.prompt_chars, self.settings.ai_max_output_tokens)
+        )
+        return Analysis(
+            document,
+            merge(llm.result, rules),
+            elapsed(),
+            requested_provider=requested,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cost_eur=cost,
+        )
+
+    async def _choice(self, job: ClaimedJob) -> tuple[AiProvider, ProviderInfo | None, str | None]:
+        """Proveedor elegido por quien subió el documento, si se puede usar."""
+        async with self.db.admin_session() as session:
+            row = (
+                await session.execute(
+                    text(
+                        "select s.ai_provider, s.external_ai_consent_at from documents d "
+                        "join user_settings s on s.user_id = d.uploaded_by "
+                        "where d.id = :d and d.organization_id = :o"
+                    ),
+                    {"d": job.document_id, "o": job.organization_id},
+                )
+            ).first()
+        if row is None:  # sin autor conocido (o sin preferencias): reglas
+            return "rules", None, None
+        requested: AiProvider = row.ai_provider
+        if requested == "rules":
+            return requested, None, None
+        info = catalog(self.settings)[requested]
+        if not info.configured or self.llm is None:
+            return requested, None, "not_configured"
+        if info.external and row.external_ai_consent_at is None:
+            return requested, None, "no_consent"  # la base de datos ya lo impide; por si acaso
+        return requested, info, None
+
+    async def _limits(self, org_id: uuid.UUID, info: ProviderInfo, prompt_chars: int) -> str | None:
+        """Límites de la organización: documentos al día y gasto del mes (hora de España)."""
+        today = local_today()
+        day_start = datetime.combine(today, dt_time.min, tzinfo=MADRID)
+        month_start = datetime.combine(today.replace(day=1), dt_time.min, tzinfo=MADRID)
+        async with self.db.admin_session() as session:
+            row = (
+                await session.execute(
+                    text(
+                        "select count(*) filter (where created_at >= :day) as today, "
+                        "coalesce(sum(cost_eur), 0) as spent from extraction_results "
+                        "where organization_id = :o and provider <> 'rules' "
+                        "and created_at >= :month"
+                    ),
+                    {"o": org_id, "day": day_start, "month": month_start},
+                )
+            ).one()
+        if row.today >= self.settings.ai_daily_documents:
+            return "daily_limit"
+        estimate = estimate_cost(info, prompt_chars, self.settings.ai_max_output_tokens)
+        if estimate > 0 and row.spent + estimate > self.settings.ai_monthly_budget_eur:
+            return "budget"
+        return None
 
     async def _save(self, job: ClaimedJob, analysis: Analysis) -> None:
         data = analysis.result.data
@@ -207,6 +344,11 @@ class Processor:
                     data=data.model_dump(mode="json"),
                     evidence={k: v.model_dump() for k, v in analysis.result.evidence.items()},
                     duration_ms=analysis.duration_ms,
+                    input_tokens=analysis.input_tokens,
+                    output_tokens=analysis.output_tokens,
+                    cost_eur=analysis.cost_eur,
+                    requested_provider=analysis.requested_provider,
+                    fallback_reason=analysis.fallback_reason,
                 )
             )
             # Borrador de la factura para la revisión. Una factura ya confirmada por
@@ -275,6 +417,9 @@ class Processor:
                 entity_id=job.document_id,
                 changes={
                     "provider": analysis.result.provider,
+                    "requested_provider": analysis.requested_provider,
+                    "fallback_reason": analysis.fallback_reason,
+                    "cost_eur": str(analysis.cost_eur),
                     "text_source": analysis.document.source,
                     "fields_found": len(analysis.result.evidence),
                 },

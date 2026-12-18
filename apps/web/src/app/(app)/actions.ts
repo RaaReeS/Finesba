@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { AI_PROVIDER_IDS } from "@/lib/ai";
+import { updateAiSettings } from "@/lib/api/ai";
 import { ApiError } from "@/lib/api/client";
 import { deleteAccount, updateProfile, updateSettings } from "@/lib/api/me";
 import { authErrorMessage } from "@/lib/auth/errors";
@@ -47,6 +49,21 @@ export async function updateThemeAction(theme: string): Promise<FormState> {
   } catch (error) {
     return apiErrorState(error);
   }
+  return { status: "success", message: "Preferencia guardada." };
+}
+
+export async function updateAiProviderAction(
+  provider: string,
+  consent: boolean,
+): Promise<FormState> {
+  const parsed = z.enum(AI_PROVIDER_IDS).safeParse(provider);
+  if (!parsed.success) return { status: "error", message: "Proveedor no válido." };
+  try {
+    await updateAiSettings(parsed.data, consent === true);
+  } catch (error) {
+    return apiErrorState(error);
+  }
+  revalidatePath("/cuenta");
   return { status: "success", message: "Preferencia guardada." };
 }
 

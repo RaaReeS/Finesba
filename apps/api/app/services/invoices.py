@@ -266,6 +266,8 @@ async def _detail(session: AsyncSession, org_id: uuid.UUID, invoice: Invoice) ->
             extraction = ExtractionOut(
                 provider=record.provider,
                 model=record.model,
+                requested_provider=record.requested_provider,
+                fallback_reason=record.fallback_reason,
                 text_source=record.text_source,
                 created_at=record.created_at,
                 values=record.data,

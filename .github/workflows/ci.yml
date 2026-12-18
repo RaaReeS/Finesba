@@ -84,6 +84,14 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:55322/postgres
           SUPABASE_URL: http://127.0.0.1:55321
+          # Proveedor externo FALSO para las pruebas E2E de la IA: apunta a un puerto
+          # cerrado, así que nunca sale nada del runner y la factura cae a reglas.
+          OPENAI_API_KEY: clave-falsa-e2e
+          OPENAI_MODEL: modelo-e2e
+          OPENAI_BASE_URL: http://127.0.0.1:9/v1
+          OPENAI_EUR_PER_MTOK_INPUT: "1"
+          OPENAI_EUR_PER_MTOK_OUTPUT: "4"
+          AI_MAX_RETRIES: "0"
         run: |
           uvicorn app.main:app --port 8000 &
           python -m app.worker > worker.log 2>&1 &

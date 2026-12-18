@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { PageHeader } from "@/components/app/page-header";
 import { Separator } from "@/components/ui/separator";
+import { getAiSettings } from "@/lib/api/ai";
 import { getMe } from "@/lib/api/me";
 
 import {
@@ -12,6 +13,7 @@ import {
   ProfileForm,
   ThemePreference,
 } from "./account-forms";
+import { AiProviderForm } from "./ai-provider-form";
 
 export const metadata: Metadata = { title: "Mi cuenta" };
 
@@ -27,7 +29,7 @@ export default function AccountPage() {
 }
 
 async function AccountSections() {
-  const me = await getMe();
+  const [me, ai] = await Promise.all([getMe(), getAiSettings()]);
   return (
     <div className="grid gap-8">
       <Section title="Perfil" description={`Correo electrónico: ${me.email ?? "—"}`}>
@@ -36,6 +38,18 @@ async function AccountSections() {
       <Separator />
       <Section title="Apariencia" description="Se guarda en tu cuenta.">
         <ThemePreference initial={me.settings.theme} />
+      </Section>
+      <Separator />
+      <Section
+        title="Lectura de facturas"
+        description="Con qué se extraen los datos de las facturas que subes. Siempre las revisas tú antes de confirmarlas."
+      >
+        <AiProviderForm
+          current={ai.provider}
+          consentAt={ai.consent_at}
+          providers={ai.providers}
+          usage={ai.usage}
+        />
       </Section>
       <Separator />
       <Section title="Contraseña" description="Por seguridad, necesitas tu contraseña actual.">

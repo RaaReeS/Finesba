@@ -5,6 +5,7 @@ desarrollo). Ningún secreto tiene valor por defecto: si falta, la funcionalidad
 que lo necesita queda desactivada o la aplicación se niega a arrancar.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -79,6 +80,35 @@ class Settings(BaseSettings):
     worker_job_timeout_seconds: int = Field(default=300, ge=10, le=3600)
     worker_stale_after_seconds: int = Field(default=900, ge=60, le=86400)
 
+    # Extracción con IA (Fase 10). Todo es opcional: sin configurar nada, las
+    # facturas se leen con reglas (gratis y en local). Un proveedor solo se ofrece
+    # si está configurado aquí y el usuario lo elige; los externos, además, solo
+    # con su consentimiento explícito.
+    #
+    # Ollama: modelos locales, sin coste por uso (el documento no sale del servidor).
+    ollama_url: HttpUrl | None = None
+    ollama_model: str | None = None
+    # OpenAI y Gemini: de pago por uso. Se activan solo con clave, modelo y precios
+    # (sin precios no se podría calcular el coste ni respetar el límite mensual).
+    openai_api_key: SecretStr | None = None
+    openai_model: str | None = None
+    openai_base_url: HttpUrl = HttpUrl("https://api.openai.com/v1")
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = None
+    gemini_base_url: HttpUrl = HttpUrl("https://generativelanguage.googleapis.com/v1beta")
+    # Precios en euros por millón de tokens (consúltalos en la web del proveedor).
+    openai_eur_per_mtok_input: Decimal | None = Field(default=None, ge=0, le=1000)
+    openai_eur_per_mtok_output: Decimal | None = Field(default=None, ge=0, le=1000)
+    gemini_eur_per_mtok_input: Decimal | None = Field(default=None, ge=0, le=1000)
+    gemini_eur_per_mtok_output: Decimal | None = Field(default=None, ge=0, le=1000)
+    # Límites por organización. Al superarlos, la factura se lee con reglas.
+    ai_monthly_budget_eur: Decimal = Field(default=Decimal("5"), ge=0, le=10_000)
+    ai_daily_documents: int = Field(default=100, ge=0, le=100_000)
+    ai_timeout_seconds: float = Field(default=60, gt=0, le=600)
+    ai_max_retries: int = Field(default=2, ge=0, le=5)  # reintentos tras el primer intento
+    ai_max_input_chars: int = Field(default=24_000, ge=1000, le=200_000)
+    ai_max_output_tokens: int = Field(default=2000, ge=256, le=16_000)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -86,12 +116,24 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("supabase_secret_key", mode="after")
+    @field_validator("supabase_secret_key", "openai_api_key", "gemini_api_key", mode="after")
     @classmethod
     def _empty_secret_is_none(cls, value: SecretStr | None) -> SecretStr | None:
         if value is None or not value.get_secret_value():
             return None
         return value
+
+    @field_validator("ollama_model", "openai_model", "gemini_model", mode="before")
+    @classmethod
+    def _empty_model_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("ollama_url", mode="before")
+    @classmethod
+    def _empty_url_is_none(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("database_url", mode="after")
     @classmethod

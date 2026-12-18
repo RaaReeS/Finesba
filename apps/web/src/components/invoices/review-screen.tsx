@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { extractionLabel, fallbackNote } from "@/lib/ai";
 import type { Category, InvoiceAlert, InvoiceDetail, InvoiceDraft } from "@/lib/api/invoices";
 import {
   AMOUNT_FIELDS,
@@ -299,13 +300,10 @@ export function ReviewScreen({
             {total ? (
               <span className="font-medium text-foreground tabular-nums">{total}</span>
             ) : null}
-            {detail.extraction ? (
-              <span>
-                Leída con{" "}
-                {detail.extraction.text_source === "pdf_text"
-                  ? "el texto del PDF"
-                  : "reconocimiento de texto (OCR)"}{" "}
-                y reglas
+            {detail.extraction ? <span>{extractionLabel(detail.extraction)}</span> : null}
+            {detail.extraction && fallbackNote(detail.extraction) ? (
+              <span className="text-amber-700 dark:text-amber-400">
+                {fallbackNote(detail.extraction)}
               </span>
             ) : null}
           </div>
