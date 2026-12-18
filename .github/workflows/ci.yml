@@ -39,8 +39,16 @@ jobs:
         with:
           version: 3.7.0  # fijada: «latest» hizo fallar el paso en las fases 4 y 5
       - name: Arrancar Supabase local
+        # Un fallo puntual del runner (descarga de imágenes, un servicio que tarda en
+        # arrancar) tumbaba el job: se reintenta una vez, con --debug para ver la causa.
         run: |
-          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+          EXCLUDE=studio,imgproxy,edge-runtime,logflare,vector,realtime,supavisor,postgres-meta
+          if ! supabase start -x "$EXCLUDE"; then
+            echo "::warning::supabase start falló; se reintenta una vez"
+            supabase stop --no-backup || true
+            sleep 15
+            supabase start -x "$EXCLUDE" --debug
+          fi
           supabase status -o env | grep -E '^(PUBLISHABLE_KEY|SECRET_KEY)=' | sed 's/^/SUPABASE_/; s/"//g' >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         with:
