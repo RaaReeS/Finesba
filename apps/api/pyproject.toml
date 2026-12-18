@@ -18,6 +18,9 @@ dependencies = [
     "pytesseract>=0.3.13",
     # Zonas horarias (Windows y algunas imágenes no las traen): «hoy» es la fecha en España.
     "tzdata>=2025.2",
+    # Exportaciones (Fase 9): Excel (MIT) e informe PDF (BSD).
+    "openpyxl>=3.1.5",
+    "reportlab>=5.1",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +29,7 @@ dev = [
     "pytest-asyncio>=1.0",
     "ruff>=0.12",
     "mypy>=1.17",
+    "types-openpyxl>=3.1.5",
 ]
 
 [build-system]

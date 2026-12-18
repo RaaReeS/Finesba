@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert, CreditCard, FolderInput, LoaderCircle, Tag, X } from "lucide-react";
+import { CircleAlert, CreditCard, Download, FolderInput, LoaderCircle, Tag, X } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -11,6 +11,12 @@ import { InvoiceRowActions } from "@/components/invoices/invoice-row-actions";
 import { CategoryDot, PaymentBadge } from "@/components/invoices/payment-badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -30,6 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { BulkAction, InvoiceListItem } from "@/lib/api/invoices";
+import { EXPORT_FORMATS, selectionExportHref } from "@/lib/exports/query";
 import { formatDate, formatMoney } from "@/lib/format";
 
 type Props = {
@@ -364,6 +371,25 @@ function BulkBar({
           </Button>
         </PopoverContent>
       </Popover>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline" disabled={pending}>
+            <Download aria-hidden="true" />
+            Exportar
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {EXPORT_FORMATS.map((f) => (
+            <DropdownMenuItem key={f.value} asChild>
+              {/* Enlace normal: el navegador descarga el archivo sin salir de la página. */}
+              <a href={selectionExportHref(f.value, ids)} download>
+                {f.label}
+              </a>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
 
       <div className="ml-auto flex items-center gap-1">
         {pending ? (

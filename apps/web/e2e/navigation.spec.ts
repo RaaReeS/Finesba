@@ -65,9 +65,7 @@ test.describe("Aplicación", () => {
     await expect(sidebar).toHaveAttribute("data-state", "expanded");
   });
 
-  test("la navegación marca la página actual y las secciones futuras no son enlaces", async ({
-    page,
-  }) => {
+  test("la navegación marca la página actual", async ({ page }) => {
     await registerAndConfirm(page);
     const nav = page
       .getByRole("complementary", { name: "Navegación de la aplicación" })
@@ -76,10 +74,11 @@ test.describe("Aplicación", () => {
       "aria-current",
       "page",
     );
-    await expect(nav.getByRole("link", { name: "Exportar", exact: true })).toHaveCount(0);
-    await expect(nav.getByRole("button", { name: "Exportar", exact: true })).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    await nav.getByRole("link", { name: "Exportar", exact: true }).click();
+    await expect(page).toHaveURL(/\/exportar$/);
+    await expect(nav.getByRole("link", { name: "Exportar", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
 
     await nav.getByRole("link", { name: "Mi cuenta" }).click();
